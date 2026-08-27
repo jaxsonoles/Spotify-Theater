@@ -876,9 +876,11 @@
          */
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-        // Statuses worth trying again: an explicit rate limit, Spotify's
-        // "slow down" 403 under burst load, and transient gateway errors.
-        const RETRYABLE = new Set([403, 429, 500, 502, 503, 504]);
+        // Statuses worth trying again. 403 is deliberately NOT here: Spotify
+        // uses it for "you may not read this playlist", which no amount of
+        // retrying fixes - it only made every such playlist take five seconds
+        // to fail instead of a third of a second.
+        const RETRYABLE = new Set([429, 500, 502, 503, 504]);
         const MAX_ATTEMPTS = 4;
 
         async function spotifyFetch(url) {
@@ -1142,6 +1144,20 @@
         // replaced it, but older accounts may still be on the former.
         let playlistItemsPath = null;
 
+        /**
+         * True when a playlist belongs to someone else.
+         *
+         * Spotify only lets the Web API read playlists the signed-in user owns.
+         * Everything else - followed playlists, other people's public ones,
+         * Spotify's own editorial ones - returns 403 no matter how small it is
+         * or how public it looks.
+         */
+        function isForeignPlaylist(playlist) {
+            const mine = state.userProfile && state.userProfile.id;
+            const owner = playlist && playlist.owner && playlist.owner.id;
+            return Boolean(mine && owner && owner !== mine);
+        }
+
         /** Fetch every entry in a playlist, whichever endpoint this account has. */
         async function fetchPlaylistEntries(playlistId) {
             const base = `https://api.spotify.com/v1/playlists/${playlistId}`;
@@ -1216,9 +1232,20 @@
                     
                     console.log(`Rendering playlist ${index + 1}: "${playlistName}" (${trackCount} tracks)`);
                     
+                    // Spotify refuses to serve the contents of a playlist the
+                    // signed-in user does not own, so say so on the row rather
+                    // than letting the click fail with a bare 403.
+                    const foreign = isForeignPlaylist(playlist);
+                    const ownerName = (playlist.owner && (playlist.owner.display_name || playlist.owner.id)) || 'someone else';
+
                     const playlistItem = document.createElement('button');
-                    playlistItem.className = 'mv-playlist-item';
+                    playlistItem.className = 'mv-playlist-item' + (foreign ? ' mv-playlist-item--locked' : '');
                     playlistItem.dataset.playlistId = playlist.id;
+                    if (foreign) {
+                        playlistItem.title =
+                            `Spotify only lets this app open playlists you own. `
+                            + `"${playlistName}" belongs to ${ownerName} — make your own copy of it in Spotify to play it here.`;
+                    }
                     playlistItem.innerHTML = `
                         <img src="${esc(playlistImageUrl || defaultImage)}"
                              alt=""
@@ -1226,11 +1253,22 @@
                              onerror="this.src='${defaultImage}'">
                         <div class="mv-playlist-item__info">
                             <div class="mv-playlist-item__name">${esc(playlistName)}</div>
-                            <div class="mv-playlist-item__tracks">${trackCount} tracks</div>
+                            <div class="mv-playlist-item__tracks">${trackCount} tracks${foreign ? ` · by ${esc(ownerName)}` : ''}</div>
                         </div>
-                        <svg class="mv-playlist-item__play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                        ${foreign
+                            ? `<svg class="mv-playlist-item__lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`
+                            : `<svg class="mv-playlist-item__play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`}
                     `;
                     playlistItem.addEventListener('click', async () => {
+                        if (foreign) {
+                            // No request to make: Spotify will refuse it.
+                            showToast(
+                                `"${playlistName}" belongs to ${ownerName}. Spotify only lets this app `
+                                + `open playlists you own — save your own copy of it to play it here.`,
+                                'error');
+                            return;
+                        }
+
                         // Remove .active from all playlist items
                         document.querySelectorAll('.mv-playlist-item').forEach(item => item.classList.remove('active'));
                         // Add .active to the clicked item

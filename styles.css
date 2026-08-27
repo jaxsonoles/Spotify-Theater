@@ -3028,3 +3028,20 @@ button {
     cursor: grabbing;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
+
+/* Spotify refuses to serve the contents of a playlist the signed-in user does
+   not own, so those rows are shown as locked rather than failing on click. */
+.mv-playlist-item--locked {
+    opacity: 0.45;
+}
+
+.mv-playlist-item--locked:hover {
+    opacity: 0.7;
+}
+
+.mv-playlist-item__lock {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--text-secondary, #b3b3b3);
+}
