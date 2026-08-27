@@ -1002,6 +1002,49 @@
          * Serial paging cost one full round trip per page - noticeable at 50
          * playlists per page, and worse at 100 tracks per page.
          */
+        /**
+         * Normalize one playlist entry to the shape the rest of the app expects.
+         *
+         * Spotify renamed the playlist-tracks API: /playlists/{id}/tracks now
+         * returns 403 and /playlists/{id}/items replaced it. In the new payload
+         * the track object lives on `entry.item`, and - the trap - `entry.item`
+         * carries its own boolean `track: true` discriminator. So the old
+         * `entry.track.id` check reads `true.id` === undefined and silently
+         * drops every row.
+         *
+         * Both shapes are accepted so the app keeps working whichever the
+         * account is served.
+         *
+         * @returns {{track: object, added_at: string, is_local: boolean}|null}
+         *          null for podcast episodes and unresolvable rows.
+         */
+        function normalizePlaylistEntry(entry) {
+            if (!entry) return null;
+
+            // `entry.track` is the old shape only when it is an object; in the
+            // new shape the same name is a boolean flag one level down.
+            const candidate = (entry.item && typeof entry.item === 'object')
+                ? entry.item
+                : (entry.track && typeof entry.track === 'object' ? entry.track : null);
+
+            if (!candidate) return null;
+
+            // Playlists can hold podcast episodes, which have no artists and
+            // cannot be matched to a music video.
+            if (candidate.type && candidate.type !== 'track') return null;
+
+            return {
+                track: candidate,
+                added_at: entry.added_at,
+                is_local: Boolean(entry.is_local),
+            };
+        }
+
+        /** Total track count for a playlist, across both API shapes. */
+        function playlistTrackTotal(playlist) {
+            return playlist?.items?.total ?? playlist?.tracks?.total ?? 0;
+        }
+
         async function fetchAllPages(baseUrl, pageSize) {
             const separator = baseUrl.includes('?') ? '&' : '?';
             const first = await spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=0`);
@@ -1015,6 +1058,30 @@
             ));
 
             return [...first.items, ...rest.flatMap(page => page.items)];
+        }
+
+        // Which playlist-contents endpoint this account is served. Resolved once
+        // on the first fetch, then reused so we don't pay a failed request per
+        // playlist. `/tracks` was the original; it now returns 403 and `/items`
+        // replaced it, but older accounts may still be on the former.
+        let playlistItemsPath = null;
+
+        /** Fetch every entry in a playlist, whichever endpoint this account has. */
+        async function fetchPlaylistEntries(playlistId) {
+            const base = `https://api.spotify.com/v1/playlists/${playlistId}`;
+            const candidates = playlistItemsPath ? [playlistItemsPath] : ['items', 'tracks'];
+
+            let lastError;
+            for (const segment of candidates) {
+                try {
+                    const entries = await fetchAllPages(`${base}/${segment}`, 100);
+                    playlistItemsPath = segment;
+                    return entries;
+                } catch (error) {
+                    lastError = error;
+                }
+            }
+            throw lastError;
         }
 
         async function fetchUserPlaylists() {
@@ -1069,7 +1136,7 @@
                     const playlistImageUrl = playlist.images && playlist.images.length > 0 ? playlist.images[0].url : null;
                     const defaultImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgMThjLTQuNDEgMC04LTMuNTktOC04czMuNTktOCA4LTggOCAzLjU5IDggOC0zLjU5IDgtOCA4em0tMS00aDJWN2gtMnY5eiIgZmlsbD0iIzY2NjY2NiIvPjwvc3ZnPg==';
                     const playlistName = playlist.name || 'Unnamed Playlist';
-                    const trackCount = playlist.tracks?.total || 0;
+                    const trackCount = playlistTrackTotal(playlist);
                     
                     console.log(`Rendering playlist ${index + 1}: "${playlistName}" (${trackCount} tracks)`);
                     
@@ -1120,9 +1187,8 @@
                             // a session, so serve it from memory the second time.
                             let allTracks = state.playlistTrackCache.get(playlist.id);
                             if (!allTracks) {
-                                allTracks = await fetchAllPages(
-                                    `https://api.spotify.com/v1/playlists/${playlist.id}/tracks`, 100
-                                );
+                                const entries = await fetchPlaylistEntries(playlist.id);
+                                allTracks = entries.map(normalizePlaylistEntry).filter(Boolean);
                                 state.playlistTrackCache.set(playlist.id, allTracks);
                             }
 

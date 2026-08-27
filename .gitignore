@@ -46,3 +46,6 @@ npm-debug.log*
 # Files retired during cleanup; safe to delete once you've confirmed you don't
 # want them. See the cleanup notes in the README.
 .trash/
+
+# Local investigation page, not part of the app.
+diagnose.html
