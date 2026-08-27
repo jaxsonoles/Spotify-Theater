@@ -875,9 +875,6 @@
             try {
                 state.userProfile = await spotifyFetch('https://api.spotify.com/v1/me');
 
-                state.userProfile = await response.json();
-                console.log('User profile fetched:', state.userProfile);
-
                 // Update user profile in header
                 const userProfileElement = document.getElementById('userProfile');
                 if (userProfileElement) {

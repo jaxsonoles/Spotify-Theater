@@ -121,10 +121,17 @@ extension — cookie files are gitignored.
 ## Tests
 
 ```bash
-npm test            # Node suites: videoIndex + videoLibrary
+npm run lint        # undeclared-identifier check (also runs as part of npm test)
+npm test            # lint + Node suites: videoIndex + videoLibrary
 npm run test:search # Python suite for direct_search.py
-npm run test:all    # both
+npm run test:all    # everything
 ```
+
+`npm run lint` parses every JS file *and the inline `<script>` blocks in the
+HTML pages*, then reports identifiers that are read but never declared in any
+enclosing scope. `node --check` cannot see that class of mistake — a leftover
+reference to a deleted variable is valid syntax, and inside a `try/catch` it
+surfaces as some unrelated-looking failure rather than an obvious crash.
 
 ---
 
@@ -140,6 +147,7 @@ npm run test:all    # both
 | `direct_search.py` | Reference implementation of the matching rules |
 | `single_video_downloader.py` | yt-dlp wrapper used by the download endpoints |
 | `scripts/setup.js` | First-run configuration check |
+| `scripts/check-refs.js` | The `npm run lint` undeclared-identifier check |
 | `SP-videos/downloads/` | The video library (gitignored) |
 | `song_index.json` | Learned track-id mappings (gitignored) |
 
