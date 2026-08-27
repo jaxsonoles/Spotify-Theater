@@ -728,6 +728,9 @@
             isShuffled: false,
             originalQueue: [],
             playlists: [],
+            // How many library playlists were left out for belonging to someone
+            // else; only used to explain an otherwise empty list.
+            hiddenPlaylistCount: 0,
             queue: [],
             currentQueueIndex: -1,
             originalPlaylistOrder: [],
@@ -1180,8 +1183,19 @@
             try {
                 // Spotify returns a null entry for a playlist that has been
                 // deleted but is still referenced by the user's library.
-                const playlists = await fetchAllPages('https://api.spotify.com/v1/me/playlists', 50);
-                state.playlists = playlists.filter(Boolean);
+                const playlists = (await fetchAllPages('https://api.spotify.com/v1/me/playlists', 50))
+                    .filter(Boolean);
+
+                // Spotify only serves playlist contents to the owner, so a
+                // playlist belonging to anyone else can never be opened here.
+                // Leave them out rather than listing something that cannot work.
+                state.playlists = playlists.filter(playlist => !isForeignPlaylist(playlist));
+                state.hiddenPlaylistCount = playlists.length - state.playlists.length;
+
+                if (state.hiddenPlaylistCount) {
+                    console.log(`${state.hiddenPlaylistCount} playlist(s) owned by others hidden`);
+                }
+
                 renderPlaylists(state.playlists);
                 renderPlaylistCount();
             } catch (error) {
@@ -1209,7 +1223,22 @@
             playlistList.innerHTML = '';
             
             if (!playlists || playlists.length === 0) {
-                playlistList.innerHTML = `
+                // Distinguish "you have no playlists" from "all of yours are
+                // actually other people's", which is otherwise baffling when the
+                // Spotify app clearly shows a full library.
+                const hidden = state.hiddenPlaylistCount;
+                playlistList.innerHTML = hidden
+                    ? `
+                    <div class="mv-empty-state">
+                        <p>No playlists of your own</p>
+                        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
+                            ${hidden} playlist${hidden === 1 ? '' : 's'} in your library belong to other people.
+                            Spotify only lets this app open playlists you own — save your own
+                            copy of one in Spotify and it will appear here.
+                        </p>
+                    </div>
+                `
+                    : `
                     <div class="mv-empty-state">
                         <p>No playlists found</p>
                         <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
@@ -1219,9 +1248,7 @@
                 `;
                 return;
             }
-            
-            console.log(`Rendering ${playlists.length} playlists...`);
-            
+
             playlists.forEach((playlist, index) => {
                 try {
                     // Safe access to playlist properties
@@ -1232,20 +1259,9 @@
                     
                     console.log(`Rendering playlist ${index + 1}: "${playlistName}" (${trackCount} tracks)`);
                     
-                    // Spotify refuses to serve the contents of a playlist the
-                    // signed-in user does not own, so say so on the row rather
-                    // than letting the click fail with a bare 403.
-                    const foreign = isForeignPlaylist(playlist);
-                    const ownerName = (playlist.owner && (playlist.owner.display_name || playlist.owner.id)) || 'someone else';
-
                     const playlistItem = document.createElement('button');
-                    playlistItem.className = 'mv-playlist-item' + (foreign ? ' mv-playlist-item--locked' : '');
+                    playlistItem.className = 'mv-playlist-item';
                     playlistItem.dataset.playlistId = playlist.id;
-                    if (foreign) {
-                        playlistItem.title =
-                            `Spotify only lets this app open playlists you own. `
-                            + `"${playlistName}" belongs to ${ownerName} — make your own copy of it in Spotify to play it here.`;
-                    }
                     playlistItem.innerHTML = `
                         <img src="${esc(playlistImageUrl || defaultImage)}"
                              alt=""
@@ -1253,22 +1269,11 @@
                              onerror="this.src='${defaultImage}'">
                         <div class="mv-playlist-item__info">
                             <div class="mv-playlist-item__name">${esc(playlistName)}</div>
-                            <div class="mv-playlist-item__tracks">${trackCount} tracks${foreign ? ` · by ${esc(ownerName)}` : ''}</div>
+                            <div class="mv-playlist-item__tracks">${trackCount} tracks</div>
                         </div>
-                        ${foreign
-                            ? `<svg class="mv-playlist-item__lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`
-                            : `<svg class="mv-playlist-item__play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`}
+                        <svg class="mv-playlist-item__play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
                     `;
                     playlistItem.addEventListener('click', async () => {
-                        if (foreign) {
-                            // No request to make: Spotify will refuse it.
-                            showToast(
-                                `"${playlistName}" belongs to ${ownerName}. Spotify only lets this app `
-                                + `open playlists you own — save your own copy of it to play it here.`,
-                                'error');
-                            return;
-                        }
-
                         // Remove .active from all playlist items
                         document.querySelectorAll('.mv-playlist-item').forEach(item => item.classList.remove('active'));
                         // Add .active to the clicked item
