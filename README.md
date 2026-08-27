@@ -100,6 +100,10 @@ caches the answers — including misses — for the session.
 | `GET /api/library/stats` | Library size |
 | `POST /api/download-youtube` | Download a video for a track |
 | `POST /api/replace-youtube` | Replace an existing video |
+| `POST /api/sync/start` | Start a bulk download for a list of tracks |
+| `GET /api/sync/events` | Live progress (Server-Sent Events) |
+| `GET /api/sync/status` | Current job state, for a page that loads mid-run |
+| `POST /api/sync/cancel` | Stop the running job |
 
 ---
 
@@ -107,9 +111,14 @@ caches the answers — including misses — for the session.
 
 Videos live in `SP-videos/downloads/<Artist>/<Song>.mp4`. Two ways to add them:
 
-- **In the app.** A track with no local video shows a download button; paste a
-  YouTube URL and it is fetched with `yt-dlp` and indexed.
-- **In bulk**, with one command:
+- **One track, in the app.** A track with no local video shows a download
+  button; paste a YouTube URL and it is fetched with `yt-dlp` and indexed.
+- **A whole playlist, in the app.** Once the availability sweep finishes, a
+  **Get N missing** button appears in the playlist header. It fetches every
+  track in that playlist with no local video, showing live progress with a
+  cancel button, and each row flips to available as its video lands. No YouTube
+  URLs to paste — the server finds them.
+- **From the terminal**, for a big first-time fill:
 
 ```bash
 npm run sync                                  # pick playlists interactively
@@ -174,7 +183,9 @@ surfaces as some unrelated-looking failure rather than an obvious crash.
 | `single_video_downloader.py` | yt-dlp wrapper used by the download endpoints |
 | `scripts/setup.js` | First-run configuration check |
 | `scripts/check-refs.js` | The `npm run lint` undeclared-identifier check |
-| `SP-videos/sync_playlists.py` | Bulk: playlist -> YouTube search -> download -> index |
+| `SP-videos/video_search.py` | YouTube search + match scoring, shared by both bulk paths |
+| `SP-videos/bulk_download.py` | Worker behind the in-app bulk download |
+| `SP-videos/sync_playlists.py` | CLI bulk sync (also does the Spotify reads) |
 | `SP-videos/downloads/` | The video library (gitignored) |
 | `song_index.json` | Learned track-id mappings (gitignored) |
 

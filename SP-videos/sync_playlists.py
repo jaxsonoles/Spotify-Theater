@@ -40,11 +40,13 @@ from datetime import datetime, timezone
 SP_VIDEOS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SP_VIDEOS_DIR)
 sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, SP_VIDEOS_DIR)
 
 os.chdir(SP_VIDEOS_DIR)
 
 try:
     from single_video_downloader import download_single_video, sanitize_folder_name
+    from video_search import find_video_url, existing_file_for, VIDEO_EXTENSIONS
 except ImportError as error:
     print(f"Could not import the downloader: {error}")
     print("Run this from a checkout that still has single_video_downloader.py at the repo root.")
@@ -72,7 +74,6 @@ if sys.platform == 'win32':
 
 INDEX_PATH = os.path.join(REPO_ROOT, 'song_index.json')
 DOWNLOADS_DIR = 'downloads'
-VIDEO_EXTENSIONS = ('.mp4', '.mkv', '.webm', '.m4v', '.mov')
 
 SCOPES = "playlist-read-private playlist-read-collaborative"
 
@@ -366,112 +367,6 @@ class SongIndex:
 # Finding the right video
 # --------------------------------------------------------------------------
 
-NOISE = re.compile(
-    r'\b(official|video|audio|lyrics?|visualizer|hd|4k|mv|music\s*video|'
-    r'live|cover|reaction|karaoke|instrumental|remix|sped\s*up|slowed|'
-    r'reverb|8d|nightcore|mashup|full\s*album|compilation|mix|playlist)\b',
-    re.IGNORECASE,
-)
-BAD_MATCH = re.compile(
-    r'\b(reaction|karaoke|instrumental|cover|live\s+at|full\s*album|'
-    r'compilation|mix|1\s*hour|10\s*hours?|loop)\b',
-    re.IGNORECASE,
-)
-
-
-def normalize(text):
-    text = re.sub(r'[\(\[].*?[\)\]]', ' ', text.lower())
-    text = NOISE.sub(' ', text)
-    text = re.sub(r'[^\w\s]', ' ', text)
-    return ' '.join(text.split())
-
-
-def score_candidate(candidate, track):
-    """Rank a YouTube result for this track. Higher is better; None rejects it.
-
-    The old script took the first search hit blindly, which is how hour-long
-    compilations and reaction videos ended up in the library. Duration is the
-    strongest signal available: a real music video is within a few seconds of
-    the Spotify track length.
-    """
-    title = candidate.get('title') or ''
-    duration = candidate.get('duration') or 0
-
-    if BAD_MATCH.search(title):
-        return None
-
-    expected = (track['duration_ms'] or 0) / 1000.0
-    if expected and duration:
-        drift = abs(duration - expected)
-        # More than 90s out, or off by over half, is a different recording.
-        if drift > 90 and drift > expected * 0.5:
-            return None
-        duration_score = max(0.0, 1.0 - (drift / 90.0))
-    else:
-        duration_score = 0.3  # unknown; neither reward nor punish heavily
-
-    title_tokens = set(normalize(title).split())
-    wanted_tokens = set(normalize(track['name']).split())
-    artist_tokens = set(normalize(track['primary_artist']).split())
-
-    title_hit = len(wanted_tokens & title_tokens) / len(wanted_tokens) if wanted_tokens else 0
-    artist_hit = len(artist_tokens & title_tokens) / len(artist_tokens) if artist_tokens else 0
-
-    # A result that shares no words with the song title is not the song.
-    if title_hit == 0:
-        return None
-
-    return (title_hit * 3.0) + (artist_hit * 2.0) + (duration_score * 2.0)
-
-
-def find_video_url(track, search_count=5):
-    """Search YouTube and return the best matching URL, or None."""
-    query = f"{track['name']} {track['primary_artist']}"
-    options = {
-        'quiet': True,
-        'no_warnings': True,
-        'skip_download': True,
-        'extract_flat': True,
-        'ignoreerrors': True,
-    }
-
-    try:
-        with yt_dlp.YoutubeDL(options) as ydl:
-            info = ydl.extract_info(f"ytsearch{search_count}:{query}", download=False)
-    except Exception as error:
-        print(f"      search failed: {error}")
-        return None
-
-    if not info or not info.get('entries'):
-        return None
-
-    best, best_score = None, 0.0
-    for entry in info['entries']:
-        if not entry:
-            continue
-        score = score_candidate(entry, track)
-        if score is not None and score > best_score:
-            best, best_score = entry, score
-
-    if not best:
-        return None
-
-    return best.get('url') or f"https://www.youtube.com/watch?v={best['id']}"
-
-
-def existing_file_for(track):
-    """Path of an already-downloaded file for this track, if there is one."""
-    artist_dir = os.path.join(DOWNLOADS_DIR, sanitize_folder_name(track['primary_artist']))
-    if not os.path.isdir(artist_dir):
-        return None
-    stem = sanitize_folder_name(track['name']).lower()
-    for name in os.listdir(artist_dir):
-        base, extension = os.path.splitext(name)
-        if extension.lower() in VIDEO_EXTENSIONS and base.lower() == stem:
-            return os.path.join(DOWNLOADS_DIR, os.path.basename(artist_dir), name).replace('\\', '/')
-    return None
-
-
 # --------------------------------------------------------------------------
 # Driving it
 # --------------------------------------------------------------------------
@@ -544,7 +439,7 @@ def sync_playlist(sp, playlist, index, args):
             continue
 
         # On disk from an earlier run but not yet indexed: record it, no download.
-        existing = existing_file_for(track)
+        existing = existing_file_for(track, sanitize_folder_name)
         if existing and not args.redownload:
             index.add(track['id'], existing, track)
             counts['have'] += 1

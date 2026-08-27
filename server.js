@@ -682,6 +682,297 @@ app.post('/api/replace-youtube', async (req, res) => {
 });
 
 /* ---------------------------------------------------------------------------
+ * Bulk download
+ *
+ * The browser already knows which tracks a playlist holds and which have no
+ * local video, so it posts that list here and the Python worker just fetches
+ * them. Progress comes back as newline-delimited JSON on the worker's stdout
+ * and is relayed to the page over Server-Sent Events.
+ *
+ * One job at a time: these are network- and disk-heavy, and two concurrent
+ * runs would fight over the same files.
+ * ------------------------------------------------------------------------- */
+
+const syncJob = {
+    id: null,
+    child: null,
+    startedAt: 0,
+    total: 0,
+    completed: 0,
+    downloaded: 0,
+    failed: 0,
+    skipped: 0,
+    current: null,
+    finished: false,
+    cancelled: false,
+    errors: [],
+    listeners: new Set(),
+};
+
+function broadcastSyncEvent(event) {
+    const payload = `data: ${JSON.stringify(event)}\n\n`;
+    for (const res of syncJob.listeners) {
+        try {
+            res.write(payload);
+        } catch {
+            syncJob.listeners.delete(res);
+        }
+    }
+}
+
+function syncSnapshot() {
+    return {
+        jobId: syncJob.id,
+        running: Boolean(syncJob.child) && !syncJob.finished,
+        total: syncJob.total,
+        completed: syncJob.completed,
+        downloaded: syncJob.downloaded,
+        failed: syncJob.failed,
+        skipped: syncJob.skipped,
+        current: syncJob.current,
+        finished: syncJob.finished,
+        cancelled: syncJob.cancelled,
+        errors: syncJob.errors.slice(-20),
+    };
+}
+
+/** Apply one worker event to server state, then fan it out to the page. */
+function handleSyncEvent(event) {
+    if (event.event === 'start') {
+        syncJob.total = event.total;
+    } else if (event.event === 'progress') {
+        syncJob.current = {
+            index: event.index,
+            trackName: event.trackName,
+            artistName: event.artistName,
+            status: event.status,
+        };
+    } else if (event.event === 'result') {
+        syncJob.completed += 1;
+        if (event.ok) {
+            if (event.skipped) syncJob.skipped += 1;
+            else syncJob.downloaded += 1;
+
+            // Record the mapping so the app resolves this track by id from now
+            // on, exactly as the single-track download endpoint does.
+            if (event.trackId && event.filePath) {
+                videoIndex.add(event.trackId, {
+                    filePath: event.filePath,
+                    trackName: event.trackName,
+                    artistName: event.artistName,
+                });
+            }
+            videoLibrary.invalidate();
+        } else {
+            syncJob.failed += 1;
+            syncJob.errors.push({
+                trackId: event.trackId,
+                trackName: event.trackName,
+                error: event.error,
+            });
+        }
+    } else if (event.event === 'done') {
+        syncJob.finished = true;
+        syncJob.current = null;
+    }
+
+    broadcastSyncEvent({ ...event, progress: syncSnapshot() });
+}
+
+/**
+ * Remove yt-dlp's partial-download scratch files.
+ *
+ * Killing a download mid-flight leaves a .part (which can be tens of MB) and a
+ * .ytdl resume file in the artist folder. yt-dlp's own cleanup only sweeps the
+ * top level of downloads/, so these were never collected.
+ */
+function cleanupPartialDownloads() {
+    const downloadsDir = path.join(SP_VIDEOS_DIR, 'downloads');
+    let removed = 0;
+
+    let artistDirs;
+    try {
+        artistDirs = fs.readdirSync(downloadsDir, { withFileTypes: true });
+    } catch {
+        return;
+    }
+
+    for (const dirent of artistDirs) {
+        if (!dirent.isDirectory()) continue;
+        const artistPath = path.join(downloadsDir, dirent.name);
+        let files;
+        try {
+            files = fs.readdirSync(artistPath);
+        } catch {
+            continue;
+        }
+        for (const file of files) {
+            if (!/\.(part|ytdl|temp)$/i.test(file)) continue;
+            try {
+                fs.unlinkSync(path.join(artistPath, file));
+                removed++;
+            } catch {
+                // Still locked by a dying process; it will be caught next time.
+            }
+        }
+    }
+
+    if (removed) console.log(`Cleaned up ${removed} partial download file(s)`);
+}
+
+function finishSyncJob(reason) {
+    syncJob.finished = true;
+    syncJob.child = null;
+    syncJob.current = null;
+
+    // A cancelled or crashed run leaves partial files behind. Sweep on a short
+    // delay: a killed yt-dlp can still be flushing when its process exits, and
+    // a file created a moment after the sweep would survive it.
+    if (reason !== 'complete') {
+        setTimeout(cleanupPartialDownloads, 2000).unref();
+    }
+    broadcastSyncEvent({ event: 'end', reason, progress: syncSnapshot() });
+    // Listeners stay connected: the same page may start another download, and
+    // reopening the stream per job would race with the job starting.
+    //
+    // Persist everything learned during the run rather than waiting for the
+    // debounce, since a long sync can add hundreds of mappings.
+    if (typeof videoIndex.flush === 'function') videoIndex.flush();
+}
+
+app.post('/api/sync/start', (req, res) => {
+    const { tracks } = req.body;
+
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+        return res.status(400).json({ error: 'Expected { tracks: [...] } with at least one track' });
+    }
+    if (tracks.length > MAX_BULK_TRACKS) {
+        return res.status(413).json({ error: `Too many tracks; the limit is ${MAX_BULK_TRACKS}.` });
+    }
+    if (syncJob.child && !syncJob.finished) {
+        return res.status(409).json({ error: 'A download is already running.', progress: syncSnapshot() });
+    }
+
+    const scriptPath = path.join(SP_VIDEOS_DIR, 'bulk_download.py');
+    if (!fs.existsSync(scriptPath)) {
+        return res.status(500).json({ error: 'bulk_download.py is missing from SP-videos/' });
+    }
+
+    // Clear scratch files left by a previous cancel or crash before adding more.
+    cleanupPartialDownloads();
+
+    Object.assign(syncJob, {
+        id: `sync_${Date.now()}`,
+        startedAt: Date.now(),
+        total: tracks.length,
+        completed: 0,
+        downloaded: 0,
+        failed: 0,
+        skipped: 0,
+        current: null,
+        finished: false,
+        cancelled: false,
+        errors: [],
+    });
+
+    const child = spawn(PYTHON_BIN, [scriptPath], {
+        cwd: SP_VIDEOS_DIR,
+        stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    syncJob.child = child;
+
+    let buffer = '';
+    child.stdout.on('data', chunk => {
+        buffer += chunk.toString();
+        // Events are newline-delimited; hold back the trailing partial line.
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+                handleSyncEvent(JSON.parse(trimmed));
+            } catch {
+                console.warn(`Unparseable sync event: ${trimmed.slice(0, 200)}`);
+            }
+        }
+    });
+
+    child.stderr.on('data', chunk => {
+        // Worker diagnostics and yt-dlp noise; useful in the terminal only.
+        const text = chunk.toString().trim();
+        if (text) console.log(`[sync] ${text.split('\n').pop()}`);
+    });
+
+    child.on('error', error => {
+        if (error.code === 'ENOENT') warnPythonMissing();
+        syncJob.errors.push({ error: `Could not run ${PYTHON_BIN}: ${error.message}` });
+        finishSyncJob('error');
+    });
+
+    child.on('close', code => {
+        finishSyncJob(syncJob.cancelled ? 'cancelled' : (code === 0 ? 'complete' : `exit ${code}`));
+    });
+
+    child.stdin.on('error', () => {});
+    child.stdin.write(JSON.stringify({ tracks }));
+    child.stdin.end();
+
+    console.log(`Bulk download started: ${tracks.length} track(s)`);
+    res.json({ jobId: syncJob.id, progress: syncSnapshot() });
+});
+
+// Live progress. One long-lived response per open page.
+app.get('/api/sync/events', (req, res) => {
+    res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+    });
+
+    // Send current state immediately so a page that connects late, or
+    // reconnects, renders the right thing straight away.
+    res.write(`data: ${JSON.stringify({ event: 'snapshot', progress: syncSnapshot() })}\n\n`);
+
+    // Stay subscribed even when nothing is running. The page opens this stream
+    // once on load, long before the user starts a download - closing it here
+    // meant the job that followed had nobody listening.
+    syncJob.listeners.add(res);
+    // Comment frames keep proxies and idle timeouts from closing the stream.
+    const keepAlive = setInterval(() => {
+        try { res.write(': ping\n\n'); } catch { /* closed */ }
+    }, 15_000);
+
+    req.on('close', () => {
+        clearInterval(keepAlive);
+        syncJob.listeners.delete(res);
+    });
+});
+
+app.get('/api/sync/status', (req, res) => res.json(syncSnapshot()));
+
+app.post('/api/sync/cancel', (req, res) => {
+    if (!syncJob.child || syncJob.finished) {
+        return res.json({ cancelled: false, progress: syncSnapshot() });
+    }
+
+    syncJob.cancelled = true;
+    const { pid } = syncJob.child;
+
+    // yt-dlp shells out to ffmpeg, so kill the whole tree. On Windows a plain
+    // kill() leaves the merge running and holding the output file open.
+    if (process.platform === 'win32') {
+        spawn('taskkill', ['/pid', String(pid), '/t', '/f']);
+    } else {
+        try { process.kill(-pid, 'SIGKILL'); } catch { syncJob.child.kill('SIGKILL'); }
+    }
+
+    console.log('Bulk download cancelled');
+    res.json({ cancelled: true, progress: syncSnapshot() });
+});
+
+/* ---------------------------------------------------------------------------
  * Spotify token endpoints
  *
  * The client secret never leaves the server, so both the initial code exchange

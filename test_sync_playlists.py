@@ -10,7 +10,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SP-videos'))
-import sync_playlists as S
+import sync_playlists as S       # playlist/entry handling
+import video_search as V         # YouTube matching
 
 failures = 0
 
@@ -61,7 +62,7 @@ check('empty playlist stays 0', S.playlist_total({'items': {'total': 0}}), 0)
 
 print("\n--- score_candidate: rejects the junk the old script accepted ---")
 good = {'title': 'Shoreline Mafia - Pop Up (Prod. by thankyoutakeoff) [Official Audio]', 'duration': 216}
-check('correct video accepted', S.score_candidate(good, TRACK) is not None, True)
+check('correct video accepted', V.score_candidate(good, TRACK) is not None, True)
 
 rejects = [
     ('1-hour loop',        {'title': 'Pop Up - Shoreline Mafia [1 HOUR LOOP]', 'duration': 3600}),
@@ -72,26 +73,26 @@ rejects = [
     ('wrong length',       {'title': 'Pop Up', 'duration': 20}),
 ]
 for label, candidate in rejects:
-    check(f'rejects {label}', S.score_candidate(candidate, TRACK), None)
+    check(f'rejects {label}', V.score_candidate(candidate, TRACK), None)
 
 print("\n--- score_candidate: ranking ---")
 close = {'title': 'Shoreline Mafia - Pop Up', 'duration': 216}
 far = {'title': 'Shoreline Mafia - Pop Up', 'duration': 260}
 check('closer duration scores higher',
-      S.score_candidate(close, TRACK) > S.score_candidate(far, TRACK), True)
+      V.score_candidate(close, TRACK) > V.score_candidate(far, TRACK), True)
 
 titled = {'title': 'Shoreline Mafia - Pop Up', 'duration': 216}
 untitled = {'title': 'Pop Up', 'duration': 216}
 check('artist in title scores higher',
-      S.score_candidate(titled, TRACK) > S.score_candidate(untitled, TRACK), True)
+      V.score_candidate(titled, TRACK) > V.score_candidate(untitled, TRACK), True)
 
 print("\n--- unknown duration is tolerated, not rejected ---")
 check('missing duration still scored',
-      S.score_candidate({'title': 'Shoreline Mafia - Pop Up', 'duration': None}, TRACK) is not None, True)
+      V.score_candidate({'title': 'Shoreline Mafia - Pop Up', 'duration': None}, TRACK) is not None, True)
 
 no_len = dict(TRACK, duration_ms=0)
 check('track with no duration still scored',
-      S.score_candidate({'title': 'Shoreline Mafia - Pop Up', 'duration': 216}, no_len) is not None, True)
+      V.score_candidate({'title': 'Shoreline Mafia - Pop Up', 'duration': 216}, no_len) is not None, True)
 
 print(f"\n{failures} failures" if failures else "\nAll sync_playlists logic checks passed.")
 sys.exit(1 if failures else 0)

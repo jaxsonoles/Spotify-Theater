@@ -54,6 +54,7 @@ const BROWSER_GLOBALS = new Set([
     'NaN', 'Infinity', 'structuredClone', 'queueMicrotask', 'DOMParser',
     'Node', 'Element', 'HTMLElement', 'NodeList', 'DocumentFragment', 'Blob',
     'Uint8Array', 'Int8Array', 'Uint16Array', 'Float32Array', 'ArrayBuffer',
+    'EventSource', 'WebSocket', 'FileReader', 'File', 'DataTransfer',
     // Node globals, for the server-side files.
     'require', 'module', 'exports', '__dirname', '__filename', 'process',
     'Buffer', 'global', 'setImmediate', 'TextEncoder', 'TextDecoder',

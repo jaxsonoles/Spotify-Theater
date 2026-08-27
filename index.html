@@ -252,8 +252,36 @@
                         </svg>
                         Shuffle
                     </button>
+                    <button id="downloadMissingBtn"
+                            class="mv-btn mv-btn--secondary mv-btn--small"
+                            title="Download every track in this playlist that has no local video"
+                            hidden>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span id="downloadMissingLabel">Get missing</span>
+                    </button>
                 </div>
             </div>
+
+            <!-- Bulk download progress. Hidden until a run starts. -->
+            <div class="mv-sync" id="syncPanel" hidden aria-live="polite">
+                <div class="mv-sync__head">
+                    <span class="mv-sync__title" id="syncTitle">Downloading videos</span>
+                    <button class="mv-sync__cancel" id="syncCancelBtn" type="button">Cancel</button>
+                </div>
+                <div class="mv-sync__bar"><div class="mv-sync__fill" id="syncFill"></div></div>
+                <div class="mv-sync__meta">
+                    <span class="mv-sync__current" id="syncCurrent"></span>
+                    <span class="mv-sync__counts" id="syncCounts"></span>
+                </div>
+                <details class="mv-sync__errors" id="syncErrors" hidden>
+                    <summary id="syncErrorsSummary"></summary>
+                    <ul id="syncErrorList"></ul>
+                </details>
+            </div>
+
             <div class="mv-tracks-sidebar__content">
                 <div id="playlistTracks" class="mv-tracks-list mv-tracks-list--compact">
                     <!-- Tracks will be loaded here -->
@@ -1446,6 +1474,9 @@
                 trackItem.dataset.trackId = track.id;
                 trackItem.dataset.trackName = track.name;
                 trackItem.dataset.artistName = artistName;
+                // The bulk downloader compares this against the YouTube
+                // result's length to reject the wrong recording.
+                trackItem.dataset.durationMs = track.duration_ms || 0;
                 // Cached lowercase haystack so the search filter is a string
                 // compare instead of two DOM reads per row per keystroke.
                 trackItem.dataset.searchText = `${track.name} · ${artistName}`.toLowerCase();
@@ -2712,6 +2743,8 @@
                     );
                 });
                 tallyAvailability(results.filter(r => r && r.available).length, results.length);
+                // The sweep is what tells us how many tracks are missing.
+                updateDownloadMissingButton();
             } catch (error) {
                 console.error('Error checking availability:', error);
                 if (isStale()) return;
@@ -3183,6 +3216,193 @@
             }
         }
 
+        /* ---- Bulk download ---------------------------------------------- */
+
+        // One EventSource for the life of the page. The server keeps idle
+        // subscribers connected, so this is opened once rather than per job.
+        let syncStream = null;
+
+        function syncEl(id) { return document.getElementById(id); }
+
+        /** Tracks in the loaded playlist that have no local video. */
+        function missingTracks() {
+            return Array.from(document.querySelectorAll('#playlistTracks .mv-track-item'))
+                .filter(row => row.classList.contains('is-missing'))
+                .map(row => {
+                    const cached = state.availabilityCache.get(row.dataset.trackId);
+                    if (cached && cached.available) return null;   // downloaded since the sweep
+                    return {
+                        trackId: row.dataset.trackId,
+                        trackName: row.dataset.trackName,
+                        artistName: row.dataset.artistName,
+                        durationMs: parseInt(row.dataset.durationMs, 10) || 0,
+                    };
+                })
+                .filter(Boolean);
+        }
+
+        /** Show or hide the button, and say how many tracks it would fetch. */
+        function updateDownloadMissingButton() {
+            const button = syncEl('downloadMissingBtn');
+            const label = syncEl('downloadMissingLabel');
+            if (!button || !label) return;
+
+            const { checked, total } = state.availability;
+            const missing = missingTracks().length;
+
+            // Stay hidden until the availability sweep has actually finished,
+            // so the count cannot jump around while it is still resolving.
+            const ready = total > 0 && checked >= total;
+            button.hidden = !ready || missing === 0;
+            label.textContent = missing === 1 ? 'Get 1 missing' : `Get ${missing} missing`;
+        }
+
+        function renderSyncProgress(progress) {
+            const panel = syncEl('syncPanel');
+            if (!panel || !progress) return;
+
+            const active = progress.running || (progress.total > 0 && !progress.finished);
+            panel.hidden = !active && !progress.finished;
+            if (panel.hidden) return;
+
+            const done = progress.completed;
+            const total = progress.total || 1;
+            syncEl('syncFill').style.width = `${Math.round((done / total) * 100)}%`;
+
+            const current = progress.current;
+            syncEl('syncCurrent').textContent = current
+                ? `${current.status === 'searching' ? 'Finding' : 'Downloading'}: ${current.trackName}`
+                : (progress.finished ? '' : 'Starting...');
+
+            const parts = [`${done} of ${progress.total}`];
+            if (progress.downloaded) parts.push(`${progress.downloaded} downloaded`);
+            if (progress.skipped) parts.push(`${progress.skipped} already had`);
+            if (progress.failed) parts.push(`${progress.failed} failed`);
+            syncEl('syncCounts').textContent = parts.join(' · ');
+
+            syncEl('syncTitle').textContent = progress.finished
+                ? (progress.cancelled ? 'Download cancelled' : 'Download complete')
+                : 'Downloading videos';
+            syncEl('syncCancelBtn').hidden = Boolean(progress.finished);
+
+            const errors = progress.errors || [];
+            const errorBox = syncEl('syncErrors');
+            errorBox.hidden = errors.length === 0;
+            if (errors.length) {
+                syncEl('syncErrorsSummary').textContent =
+                    `${errors.length} track${errors.length === 1 ? '' : 's'} could not be downloaded`;
+                const list = syncEl('syncErrorList');
+                list.innerHTML = '';
+                errors.forEach(entry => {
+                    const li = document.createElement('li');
+                    li.textContent = `${entry.trackName || entry.trackId || 'Track'} - ${entry.error}`;
+                    list.appendChild(li);
+                });
+            }
+        }
+
+        /** A track finished downloading: repaint its row without a full sweep. */
+        function markTrackDownloaded(trackId, filePath) {
+            if (!trackId) return;
+            state.availabilityCache.set(trackId, { available: true, filePath });
+            const row = document.querySelector(`#playlistTracks .mv-track-item[data-track-id="${trackId}"]`);
+            if (row) {
+                // Only count a row the first time it flips, so a repeated
+                // event cannot push the tally past the total.
+                const wasMissing = row.classList.contains('is-missing');
+                setTrackAvailabilityState(row, 'is-available', 'Video available');
+                if (wasMissing && state.availability.total) {
+                    state.availability.playable += 1;
+                    renderAvailabilityCount();
+                }
+            }
+            updateDownloadMissingButton();
+        }
+
+        function openSyncStream() {
+            if (syncStream) return;
+            syncStream = new EventSource('/api/sync/events');
+
+            syncStream.onmessage = message => {
+                let payload;
+                try { payload = JSON.parse(message.data); } catch { return; }
+
+                if (payload.event === 'result' && payload.ok && payload.filePath) {
+                    markTrackDownloaded(payload.trackId, payload.filePath);
+                }
+                renderSyncProgress(payload.progress);
+
+                if (payload.event === 'end') {
+                    const { downloaded, failed } = payload.progress;
+                    if (payload.reason === 'cancelled') showToast('Download cancelled');
+                    else if (downloaded) showToast(`Downloaded ${downloaded} video${downloaded === 1 ? '' : 's'}`);
+                    else if (failed) showToast('No videos could be downloaded', 'error');
+                    updateDownloadMissingButton();
+                }
+            };
+
+            // The browser retries an EventSource on its own; just note it.
+            syncStream.onerror = () => console.warn('Progress stream interrupted; retrying.');
+        }
+
+        async function startBulkDownload() {
+            const tracks = missingTracks();
+            if (!tracks.length) {
+                showToast('Nothing missing in this playlist');
+                return;
+            }
+
+            const button = syncEl('downloadMissingBtn');
+            button.disabled = true;
+
+            try {
+                const response = await fetch('/api/sync/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tracks }),
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showToast(data.error || 'Could not start the download', 'error');
+                    if (data.progress) renderSyncProgress(data.progress);
+                    return;
+                }
+                renderSyncProgress(data.progress);
+                showToast(`Downloading ${tracks.length} video${tracks.length === 1 ? '' : 's'}`);
+            } catch (error) {
+                showToast('Could not reach the server', 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function cancelBulkDownload() {
+            try {
+                const response = await fetch('/api/sync/cancel', { method: 'POST' });
+                const data = await response.json();
+                renderSyncProgress(data.progress);
+            } catch (error) {
+                showToast('Could not reach the server', 'error');
+            }
+        }
+
+        function initBulkDownload() {
+            const button = syncEl('downloadMissingBtn');
+            if (button) button.addEventListener('click', startBulkDownload);
+
+            const cancel = syncEl('syncCancelBtn');
+            if (cancel) cancel.addEventListener('click', cancelBulkDownload);
+
+            openSyncStream();
+
+            // A run started before this page loaded should still show up.
+            fetch('/api/sync/status')
+                .then(res => res.json())
+                .then(renderSyncProgress)
+                .catch(() => {});
+        }
+
         /* ---- Header counts --------------------------------------------- */
 
         function renderPlaylistCount() {
@@ -3222,6 +3442,7 @@
             initRail();
             initDensity();
             initWelcome();
+            initBulkDownload();
 
             // Inline queue panel shuffle mirrors the modal and overlay controls.
             const inlineShuffle = document.getElementById('inlineShuffleBtn');
