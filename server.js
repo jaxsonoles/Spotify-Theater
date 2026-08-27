@@ -213,19 +213,59 @@ function extractJson(stdout) {
     try {
         return JSON.parse(trimmed);
     } catch {
-        // Mixed output - fall through to the line scan.
+        // Mixed output - fall through to the scans below.
     }
 
-    const lines = trimmed.split(/\r?\n/);
-    for (let i = lines.length - 1; i >= 0; i--) {
-        const line = lines[i].trim();
-        if (!line.startsWith('{')) continue;
+    // Split on BOTH carriage returns and newlines. yt-dlp draws progress bars
+    // with bare \r and no \n, so a whole download's output can arrive as one
+    // 21KB "line" with the JSON buried at the end - splitting on \n alone finds
+    // nothing and a successful download reads as a failure.
+    const segments = trimmed.split(/[\r\n]+/);
+    for (let i = segments.length - 1; i >= 0; i--) {
+        const segment = segments[i].trim();
+        if (!segment.startsWith('{')) continue;
         try {
-            return JSON.parse(line);
+            return JSON.parse(segment);
         } catch {
-            // Not this line; keep scanning upwards.
+            // Not this segment; keep scanning upwards.
         }
     }
+
+    // Last resort: find the final balanced {...} anywhere in the stream, so
+    // output with no separator at all still yields its result object.
+    //
+    // Collect the opening positions up front rather than walking backwards with
+    // lastIndexOf: `lastIndexOf('{', -1)` returns 0 rather than -1, which turns
+    // the obvious backwards loop into an infinite one whenever the string
+    // begins with a brace.
+    const openings = [];
+    for (let i = 0; i < trimmed.length; i++) {
+        if (trimmed[i] === '{') openings.push(i);
+    }
+
+    for (let k = openings.length - 1; k >= 0; k--) {
+        const start = openings[k];
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        for (let i = start; i < trimmed.length; i++) {
+            const char = trimmed[i];
+            if (escaped) { escaped = false; continue; }
+            if (char === '\\') { escaped = true; continue; }
+            if (char === '"') { inString = !inString; continue; }
+            if (inString) continue;
+            if (char === '{') depth++;
+            else if (char === '}' && --depth === 0) {
+                try {
+                    return JSON.parse(trimmed.slice(start, i + 1));
+                } catch {
+                    // Not valid JSON; try an earlier opening brace.
+                }
+                break;
+            }
+        }
+    }
+
     return null;
 }
 

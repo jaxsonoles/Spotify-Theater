@@ -322,6 +322,24 @@ def download_single_video(url, song_name, artist_name, download_type='video'):
         cleanup_temp_files(downloads_dir)
 
 def main():
+    # stdout is this script's RESULT CHANNEL: the caller parses it as a single
+    # JSON object. yt-dlp does not honour quiet/no_progress for fragmented
+    # (DASH) downloads and writes carriage-return progress bars straight to
+    # stdout anyway - one real download emitted 21KB of it, 300 CRs and a single
+    # newline, which buried the JSON and made a successful download look like a
+    # parse failure.
+    #
+    # So: swap stdout for stderr while the work happens, and write the JSON to
+    # the real stdout at the very end. Anything that prints during the download,
+    # from yt-dlp or from us, lands on stderr where it belongs.
+    real_stdout = sys.stdout
+    sys.stdout = sys.stderr
+
+    def emit(result):
+        """Write the one and only line of real stdout."""
+        print(json.dumps(result), file=real_stdout)
+        real_stdout.flush()
+
     try:
         # Get input from command line arguments or stdin
         if len(sys.argv) >= 4:
@@ -345,16 +363,16 @@ def main():
             }
         else:
             result = download_single_video(url, song_name, artist_name, download_type)
-        
-        # Output result as JSON
-        print(json.dumps(result))
-        
+
+        emit(result)
+
     except Exception as e:
-        result = {
+        emit({
             'success': False,
             'error': f'Script error: {str(e)}'
-        }
-        print(json.dumps(result))
+        })
+    finally:
+        sys.stdout = real_stdout
 
 if __name__ == "__main__":
     main()
