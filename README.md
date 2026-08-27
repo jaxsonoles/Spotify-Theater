@@ -50,7 +50,7 @@ committed template.
 | `SPOTIFY_REDIRECT_URI` | no | Defaults to `http://127.0.0.1:$PORT/callback.html` |
 | `PORT` | no | Defaults to `3000` |
 | `PYTHON_BIN` | no | `python` on Windows, `python3` elsewhere |
-| `SPOTIFY_BATCH_REDIRECT_URI` | no | Only for `SP-videos/spotify_to_youtube.py` |
+| `SPOTIFY_BATCH_REDIRECT_URI` | no | Callback for the bulk sync script; defaults to `http://127.0.0.1:8888/callback` |
 
 The server refuses to start with a clear message if the two required values are
 missing, rather than failing later at the token exchange.
@@ -109,8 +109,33 @@ Videos live in `SP-videos/downloads/<Artist>/<Song>.mp4`. Two ways to add them:
 
 - **In the app.** A track with no local video shows a download button; paste a
   YouTube URL and it is fetched with `yt-dlp` and indexed.
-- **In bulk.** `SP-videos/spotify_to_youtube.py` then
-  `SP-videos/playlist_downloader.py`.
+- **In bulk**, with one command:
+
+```bash
+npm run sync                                  # pick playlists interactively
+npm run sync -- --all                         # every playlist
+npm run sync -- --playlist "Road Trip"
+npm run sync -- --all --dry-run               # search and report, download nothing
+npm run sync -- --all --limit 20              # first 20 tracks of each
+```
+
+`sync_playlists.py` does the whole job in one pass: read the playlist, find each
+song on YouTube, download it, and record the Spotify **track id** in
+`song_index.json`. That last step matters — the app looks a track up by id
+first, so everything this fetches is matched exactly rather than by name.
+
+It is safe to interrupt and re-run. Tracks already in the library are skipped,
+and a file that exists on disk but is not yet indexed gets indexed without being
+re-downloaded. Progress is checkpointed after every download.
+
+Matches are chosen by comparing the YouTube result's **duration** against the
+Spotify track length and scoring title/artist overlap across the top 5 results,
+so hour-long loops, reactions, karaoke and full-album uploads are rejected
+rather than silently downloaded.
+
+**Stop the web app before running a bulk sync.** The server keeps the song
+index in memory and rewrites it on exit, which would discard what the sync adds.
+The script checks for this and warns you.
 
 Age-restricted videos need a YouTube `cookies.txt` exported from a logged-in
 browser session, placed in `SP-videos/`. Use a "Get cookies.txt" browser
@@ -124,6 +149,7 @@ extension — cookie files are gitignored.
 npm run lint        # undeclared-identifier check (also runs as part of npm test)
 npm test            # lint + Node suites: videoIndex + videoLibrary
 npm run test:search # Python suite for direct_search.py
+npm run test:sync   # Python suite for sync_playlists.py
 npm run test:all    # everything
 ```
 
@@ -148,6 +174,7 @@ surfaces as some unrelated-looking failure rather than an obvious crash.
 | `single_video_downloader.py` | yt-dlp wrapper used by the download endpoints |
 | `scripts/setup.js` | First-run configuration check |
 | `scripts/check-refs.js` | The `npm run lint` undeclared-identifier check |
+| `SP-videos/sync_playlists.py` | Bulk: playlist -> YouTube search -> download -> index |
 | `SP-videos/downloads/` | The video library (gitignored) |
 | `song_index.json` | Learned track-id mappings (gitignored) |
 

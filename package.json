@@ -10,7 +10,9 @@
     "lint": "node scripts/check-refs.js",
     "test": "npm run lint && node --test",
     "test:search": "python test_direct_search.py",
-    "test:all": "npm test && npm run test:search"
+    "test:sync": "python test_sync_playlists.py",
+    "test:all": "npm test && npm run test:search && npm run test:sync",
+    "sync": "python SP-videos/sync_playlists.py"
   },
   "engines": {
     "node": ">=18"
