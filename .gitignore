@@ -1,0 +1,48 @@
+# --- Secrets: never commit these ---
+.env
+.env.local
+.env.*.local
+.spotify_cache
+.cache
+SP-videos/.cache
+*cookies*.txt
+youtube_cookies*.txt
+
+# --- Dependencies ---
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Local library data (machine-specific, regenerated) ---
+song_index.json
+music_library.db
+SP-videos/downloads/
+SP-videos/temp_downloads/
+SP-videos/download_history.json
+SP-videos/download_report.txt
+SP-videos/youtube_links/
+*.mp4
+*.m4v
+*.mkv
+*.webm
+*.mov
+*.part
+*.ytdl
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+
+# --- Tooling ---
+.gstack/
+.inline.js
+
+# Files retired during cleanup; safe to delete once you've confirmed you don't
+# want them. See the cleanup notes in the README.
+.trash/

@@ -1,0 +1,3273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spotify Theater</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+</head>
+<body>
+    <header class="mv-header">
+        <div class="mv-header__logo">
+            <span class="mv-header__logo-frame"><img src="logo.png" alt=""></span>
+            <h1 class="mv-header__title">Spotify Theater</h1>
+        </div>
+        <div class="mv-header__actions">
+            <div class="mv-header__user" id="userProfile">
+                <!-- User profile will be populated by JavaScript -->
+            </div>
+        </div>
+    </header>
+
+    <div class="mv-container" id="appContainer">
+        <aside class="mv-sidebar">
+            <div class="mv-sidebar__header">
+                <h2 class="mv-sidebar__title">Playlists</h2>
+                <span class="mv-sidebar__count" id="playlistCount"></span>
+            </div>
+            <div class="mv-sidebar__content">
+                <div id="playlistsList" class="mv-playlists">
+                    <!-- Playlists will be loaded here -->
+                </div>
+            </div>
+            <div class="mv-sidebar__now-playing" id="sidebarNowPlaying" hidden>
+                <img id="sidebarNowPlayingArt" src="" alt="">
+            </div>
+        </aside>
+        <main class="mv-main">
+            <div class="mv-content-wrapper">
+                <div id="welcomePage" class="mv-welcome">
+                    <h1 class="mv-welcome__title" id="welcomeTitle">Welcome back</h1>
+                    <p class="mv-welcome__subtitle">Pick a playlist and Theater lines up the matching videos from your library. Anything missing can be downloaded on the spot.</p>
+                    <div class="mv-welcome__stat" id="welcomeStat">Checking your library&hellip;</div>
+                    <div class="mv-welcome__hint">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                        <span>Choose a playlist to start</span>
+                    </div>
+                </div>
+                <div id="playerPage" class="mv-player-container" style="display: none;">
+
+                    <div class="mv-player">
+                        <!-- Custom Video Player (works in both regular and fullscreen) -->
+                        <div class="mv-video-player" id="videoPlayer">
+                            <div class="mv-video-container" id="videoContainer">
+                                <video id="mainVideo" style="width: 100%; height: 100%; object-fit: contain;" preload="auto"></video>
+                                
+                                <!-- Custom Controls Overlay -->
+                                <div class="mv-video-overlay" id="videoOverlay">
+                                    <!-- Song Info -->
+                                    <div class="mv-video-song-info">
+                                        <div class="mv-video-song-info__content">
+                                            <h3 class="mv-video-song-info__title" id="videoSongTitle">Song Title</h3>
+                                            <p class="mv-video-song-info__artist" id="videoSongArtist">Artist Name</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Navigation Controls -->
+                                    <div class="mv-video-nav">
+                                        <button class="mv-video-control mv-video-control--shuffle" id="videoShuffleBtn" title="Shuffle">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6"/>
+                                            </svg>
+                                        </button>
+                                        <button class="mv-video-control mv-video-control--prev" id="videoPrevBtn" title="Previous Song">
+                                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M19 20L9 12l10-8v16zM5 19V5"/>
+                                            </svg>
+                                        </button>
+                                        <button class="mv-video-control mv-video-control--play" id="videoPlayBtn" title="Play/Pause">
+                                            <svg class="play-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M5 3l14 9-14 9V3z"/>
+                                            </svg>
+                                            <svg class="pause-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;">
+                                                <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
+                                            </svg>
+                                        </button>
+                                        <button class="mv-video-control mv-video-control--next" id="videoNextBtn" title="Next Song">
+                                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M5 3l10 9-10 9V3zM19 5v14"/>
+                                            </svg>
+                                        </button>
+                                        <button class="mv-video-control mv-video-control--queue" id="videoQueueBtn" title="Open Queue">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M9 11H1m8 4H1m8 4H1M21 7l-4-4v3a7 7 0 0 1-7 7v3l4-4"/>
+                                            </svg>
+                                        </button>
+                                        <button class="mv-video-control mv-video-control--repeat" id="videoRepeatBtn" title="Repeat: off" aria-label="Repeat: off">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="17 1 21 5 17 9"/>
+                                                <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                                                <polyline points="7 23 3 19 7 15"/>
+                                                <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                                            </svg>
+                                            <span class="mv-video-control__badge">1</span>
+                                        </button>
+                                    </div>
+                                    
+                                    <!-- Progress Bar -->
+                                    <div class="mv-video-progress">
+                                        <div class="mv-video-progress-bar" id="videoProgressBar">
+                                            <div class="mv-video-progress-current" id="videoProgressCurrent"></div>
+                                        </div>
+                                        <div class="mv-video-time">
+                                            <span class="mv-video-current-time" id="videoCurrentTime">0:00</span>
+                                            <div class="mv-video-time__right">
+                                                <div class="mv-video-volume" id="videoVolume">
+                                                    <button class="mv-video-volume__icon" id="videoVolumeBtn" title="Mute" aria-label="Mute">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" class="mv-video-volume__wave"/>
+                                                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" class="mv-video-volume__wave"/>
+                                                            <line x1="23" y1="9" x2="17" y2="15" class="mv-video-volume__x" style="display:none"/>
+                                                            <line x1="17" y1="9" x2="23" y2="15" class="mv-video-volume__x" style="display:none"/>
+                                                        </svg>
+                                                    </button>
+                                                    <div class="mv-video-volume__slider" id="videoVolumeSlider" role="slider"
+                                                         aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" tabindex="0">
+                                                        <div class="mv-video-volume__fill" id="videoVolumeFill"></div>
+                                                        <span class="mv-video-volume__thumb" id="videoVolumeThumb"></span>
+                                                    </div>
+                                                </div>
+                                                <span class="mv-video-duration" id="videoDuration">0:00</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Fullscreen Button -->
+                                    <div class="mv-video-top-controls">
+                                        <button class="mv-video-control mv-video-control--fullscreen" id="videoFullscreenBtn" title="Fullscreen">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    
+                                    <!-- Fullscreen Queue Overlay -->
+                                    <div class="mv-fullscreen-queue" id="fullscreenQueueOverlay">
+                                        <div class="mv-fullscreen-queue__header">
+                                            <h3 class="mv-fullscreen-queue__title">Queue</h3>
+                                            <div class="mv-fullscreen-queue__controls">
+                                                <button class="mv-fullscreen-queue__control" id="fullscreenShuffleBtn" title="Shuffle">
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6"/>
+                                                    </svg>
+                                                </button>
+                                                <button class="mv-fullscreen-queue__close" id="fullscreenQueueCloseBtn" title="Close">
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <path d="M18 6L6 18M6 6l12 12"/>
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="mv-fullscreen-queue__list" id="fullscreenQueueList">
+                                            <!-- Queue items will be populated here -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Now playing -->
+                    <div class="mv-song-info" id="songInfoDisplay" style="display: none;">
+                        <div class="mv-song-info__album-art">
+                            <img id="songAlbumArt" src="" alt="" class="mv-song-info__album-image">
+                        </div>
+                        <div class="mv-song-info__details">
+                            <div class="mv-song-info__title-row">
+                                <h2 class="mv-song-info__title" id="songTitle">Song Title</h2>
+                                <span class="st-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+                            </div>
+                            <p class="mv-song-info__meta" id="songMeta">Artist Name</p>
+                        </div>
+                        <div class="mv-song-info__actions">
+                            <button class="mv-icon-btn" id="nowPlayingQueueBtn" title="Open queue" aria-label="Open queue">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                                </svg>
+                            </button>
+                            <button class="mv-icon-btn" id="nowPlayingReplaceBtn" title="Replace this video" aria-label="Replace this video">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Queue Display -->
+                    <div class="mv-queue-container">
+                        <div class="mv-queue-header">
+                            <h3 class="mv-queue-title" id="queueTitle">Queue</h3>
+                            <div class="mv-queue-controls">
+                                <button class="mv-queue-control" id="inlineShuffleBtn" title="Shuffle the queue">Shuffle</button>
+                                <button class="mv-queue-control" id="clearQueueBtn" title="Clear the queue">Clear all</button>
+                            </div>
+                        </div>
+                        <div class="mv-queue-list" id="queueList">
+                            <!-- Queue items will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <aside class="mv-tracks-sidebar" id="playlistSidebar">
+            <div class="mv-tracks-sidebar__header">
+                <span class="mv-tracks-sidebar__eyebrow">Playlist</span>
+                <button class="mv-tracks-sidebar__collapse" id="railCollapseBtn" title="Collapse track list" aria-label="Collapse track list" aria-expanded="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                </button>
+                <h2 id="selectedPlaylistName" class="mv-tracks-sidebar__title">Select a playlist</h2>
+                <div class="mv-tracks-sidebar__count" id="playlistAvailability"></div>
+                <div class="mv-tracks-sidebar__tools">
+                    <div class="mv-tracks-sidebar__search">
+                        <svg class="mv-tracks-sidebar__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input type="text"
+                               id="trackSearch"
+                               class="mv-tracks-sidebar__search-input"
+                               placeholder="Filter tracks"
+                               aria-label="Filter tracks">
+                    </div>
+                    <button class="mv-icon-btn" id="densityToggleBtn" title="Switch to comfortable density" aria-label="Switch to comfortable density">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                    </button>
+                    <button id="playlistShufflePlayBtn" class="mv-btn mv-btn--primary mv-btn--small" title="Shuffle play this playlist">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+                            <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>
+                        </svg>
+                        Shuffle
+                    </button>
+                </div>
+            </div>
+            <div class="mv-tracks-sidebar__content">
+                <div id="playlistTracks" class="mv-tracks-list mv-tracks-list--compact">
+                    <!-- Tracks will be loaded here -->
+                </div>
+            </div>
+        </aside>
+
+        <div class="mv-rail-tab" id="railTab">
+            <button class="mv-rail-tab__toggle" id="railExpandBtn" title="Show track list" aria-label="Show track list">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"/>
+                </svg>
+            </button>
+            <span class="mv-rail-tab__label">Tracks</span>
+        </div>
+    </div>
+
+    <div class="mv-toast-region" id="toastRegion" aria-live="polite"></div>
+
+    <script>
+        let currentTrack = null;
+
+        function updateSongInfo(track) {
+            currentTrack = track;
+            const songInfoDisplay = document.getElementById('songInfoDisplay');
+            const songTitle = document.getElementById('songTitle');
+            const songMeta = document.getElementById('songMeta');
+            const songAlbumArt = document.getElementById('songAlbumArt');
+            const sidebarNowPlaying = document.getElementById('sidebarNowPlaying');
+            const sidebarArt = document.getElementById('sidebarNowPlayingArt');
+
+            if (!songInfoDisplay) return;
+
+            if (!track) {
+                songInfoDisplay.style.display = 'none';
+                if (sidebarNowPlaying) sidebarNowPlaying.hidden = true;
+                return;
+            }
+
+            songInfoDisplay.style.display = 'flex';
+
+            if (songTitle) songTitle.textContent = track.name;
+
+            // Artist · album · source, per the design's single meta line.
+            if (songMeta) {
+                songMeta.textContent = [
+                    track.artists.map(a => a.name).join(', '),
+                    track.album?.name,
+                    'local file'
+                ].filter(Boolean).join(' · ');
+            }
+
+            const albumArtUrl = track.album?.images?.[0]?.url || FALLBACK_ART;
+            if (songAlbumArt) songAlbumArt.src = albumArtUrl;
+
+            // Cover also anchors the foot of the left rail.
+            if (sidebarNowPlaying && sidebarArt) {
+                sidebarArt.src = albumArtUrl;
+                sidebarNowPlaying.hidden = false;
+            }
+        }
+
+        // Custom Video Player
+        let isFullscreen = false;
+        let controlsVisible = true;
+        let controlsTimeout;
+        let customPlayerInitialized = false;
+
+        function setupFullscreenControls(video) {
+            // Initialize custom video player elements
+            initializeCustomVideoPlayer();
+        }
+
+        function initializeCustomVideoPlayer() {
+            // Wire the control listeners exactly once. This function used to run on
+            // every track change, stacking duplicate click/keydown handlers — which is
+            // why the pause button only worked on every other click.
+            if (customPlayerInitialized) return;
+            customPlayerInitialized = true;
+
+            console.log('initializeCustomVideoPlayer called');
+            const videoPlayer = document.getElementById('videoPlayer');
+            const videoOverlay = document.getElementById('videoOverlay');
+            const mainVideo = document.getElementById('mainVideo');
+            console.log('Video elements found:', { videoPlayer, videoOverlay, mainVideo });
+            const videoPrevBtn = document.getElementById('videoPrevBtn');
+            const videoNextBtn = document.getElementById('videoNextBtn');
+            const videoPlayBtn = document.getElementById('videoPlayBtn');
+            const videoShuffleBtn = document.getElementById('videoShuffleBtn');
+            const videoQueueBtn = document.getElementById('videoQueueBtn');
+            const videoFullscreenBtn = document.getElementById('videoFullscreenBtn');
+            
+            const videoProgressBar = document.getElementById('videoProgressBar');
+            const videoProgressCurrent = document.getElementById('videoProgressCurrent');
+            const videoCurrentTime = document.getElementById('videoCurrentTime');
+            const videoDuration = document.getElementById('videoDuration');
+
+            // Navigation button handlers
+            if (videoPrevBtn) {
+                videoPrevBtn.addEventListener('click', () => playRelative(-1));
+            }
+
+            if (videoNextBtn) {
+                videoNextBtn.addEventListener('click', () => playRelative(1));
+            }
+
+            // Play/Pause button handler
+            if (videoPlayBtn) {
+                videoPlayBtn.addEventListener('click', () => {
+                    if (mainVideo) {
+                        if (mainVideo.paused) {
+                            mainVideo.play();
+                        } else {
+                            mainVideo.pause();
+                        }
+                    }
+                });
+            }
+
+            // Shuffle button handler
+            if (videoShuffleBtn) {
+                videoShuffleBtn.addEventListener('click', () => {
+                    toggleShuffle();
+                });
+            }
+
+
+            // Queue button handler
+            if (videoQueueBtn) {
+                videoQueueBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleQueue();
+                });
+            }
+
+            // Fullscreen button handler
+            if (videoFullscreenBtn) {
+                videoFullscreenBtn.addEventListener('click', () => {
+                    toggleFullscreen();
+                });
+            }
+
+            // Progress bar click handler
+            if (videoProgressBar) {
+                videoProgressBar.addEventListener('click', (e) => {
+                    if (mainVideo && mainVideo.duration) {
+                        const rect = videoProgressBar.getBoundingClientRect();
+                        const clickX = e.clientX - rect.left;
+                        const percentage = clickX / rect.width;
+                        mainVideo.currentTime = mainVideo.duration * percentage;
+                    }
+                });
+            }
+
+            // Video event listeners are now set up in setupVideoEventListeners()
+
+            // Mouse movement handlers for controls visibility
+            if (videoPlayer) {
+                videoPlayer.addEventListener('mousemove', () => {
+                    showVideoControls();
+                });
+
+                videoPlayer.addEventListener('mouseleave', () => {
+                    hideVideoControls();
+                });
+            }
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', handleVideoKeydown);
+            
+            // Fullscreen queue controls
+            const fullscreenShuffleBtn = document.getElementById('fullscreenShuffleBtn');
+            const fullscreenQueueCloseBtn = document.getElementById('fullscreenQueueCloseBtn');
+            
+            if (fullscreenShuffleBtn) {
+                fullscreenShuffleBtn.addEventListener('click', () => {
+                    toggleShuffle();
+                    updateShuffleButtons();
+                });
+            }
+            
+            if (fullscreenQueueCloseBtn) {
+                fullscreenQueueCloseBtn.addEventListener('click', () => {
+                    hideFullscreenQueue();
+                });
+            }
+        }
+
+        function toggleFullscreen() {
+            const videoPlayer = document.getElementById('videoPlayer');
+            
+            if (!isFullscreen) {
+                // Enter fullscreen
+                if (videoPlayer.requestFullscreen) {
+                    videoPlayer.requestFullscreen();
+                } else if (videoPlayer.webkitRequestFullscreen) {
+                    videoPlayer.webkitRequestFullscreen();
+                } else if (videoPlayer.msRequestFullscreen) {
+                    videoPlayer.msRequestFullscreen();
+                }
+            } else {
+                // Exit fullscreen
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+            }
+        }
+
+        // Handle fullscreen change events
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+        document.addEventListener('msfullscreenchange', handleFullscreenChange);
+
+        function handleFullscreenChange() {
+            const isCurrentlyFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+            const videoPlayer = document.getElementById('videoPlayer');
+            
+            if (videoPlayer) {
+                if (isCurrentlyFullscreen) {
+                    videoPlayer.classList.add('fullscreen');
+                    isFullscreen = true;
+                } else {
+                    videoPlayer.classList.remove('fullscreen');
+                    isFullscreen = false;
+                }
+            }
+        }
+
+        function showVideoControls() {
+            const videoOverlay = document.getElementById('videoOverlay');
+            if (videoOverlay) {
+                videoOverlay.classList.add('visible');
+                controlsVisible = true;
+                
+                // Hide controls after 3 seconds of no movement
+                clearTimeout(controlsTimeout);
+                controlsTimeout = setTimeout(() => {
+                    hideVideoControls();
+                }, 3000);
+            }
+        }
+
+        function hideVideoControls() {
+            const videoOverlay = document.getElementById('videoOverlay');
+            if (videoOverlay && controlsVisible) {
+                videoOverlay.classList.remove('visible');
+                controlsVisible = false;
+            }
+        }
+
+        function updateVideoProgress() {
+            const mainVideo = document.getElementById('mainVideo');
+            const videoProgressCurrent = document.getElementById('videoProgressCurrent');
+            const videoCurrentTime = document.getElementById('videoCurrentTime');
+            const videoDuration = document.getElementById('videoDuration');
+
+            if (mainVideo && videoProgressCurrent && videoCurrentTime && videoDuration) {
+                if (mainVideo.duration) {
+                    const percentage = (mainVideo.currentTime / mainVideo.duration) * 100;
+                    videoProgressCurrent.style.width = percentage + '%';
+                    
+                    videoCurrentTime.textContent = formatTime(mainVideo.currentTime);
+                    videoDuration.textContent = formatTime(mainVideo.duration);
+                }
+            }
+        }
+
+        function updateVideoPlayButton(isPlaying) {
+            const videoPlayBtn = document.getElementById('videoPlayBtn');
+            if (videoPlayBtn) {
+                const playIcon = videoPlayBtn.querySelector('.play-icon');
+                const pauseIcon = videoPlayBtn.querySelector('.pause-icon');
+                
+                if (playIcon && pauseIcon) {
+                    if (isPlaying) {
+                        playIcon.style.display = 'none';
+                        pauseIcon.style.display = 'block';
+                    } else {
+                        playIcon.style.display = 'block';
+                        pauseIcon.style.display = 'none';
+                    }
+                }
+            }
+        }
+
+        function handleVideoKeydown(event) {
+            if (!isFullscreen) return;
+            
+            switch(event.key) {
+                case 'ArrowLeft':
+                    event.preventDefault();
+                    if (state.currentQueueIndex > 0) {
+                        playTrackByIndex(state.currentQueueIndex - 1);
+                    }
+                    break;
+                case 'ArrowRight':
+                    event.preventDefault();
+                    if (state.currentQueueIndex < state.queue.length - 1) {
+                        playTrackByIndex(state.currentQueueIndex + 1);
+                    }
+                    break;
+                case 'Escape':
+                    event.preventDefault();
+                    toggleFullscreen();
+                    break;
+                case ' ':
+                    event.preventDefault();
+                    const mainVideo = document.getElementById('mainVideo');
+                    if (mainVideo) {
+                        if (mainVideo.paused) {
+                            mainVideo.play();
+                        } else {
+                            mainVideo.pause();
+                        }
+                    }
+                    break;
+            }
+        }
+
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return '0:00';
+            
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = Math.floor(seconds % 60);
+            return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+        }
+
+        function toggleShuffle() {
+            if (state.queue.length === 0) return;
+
+            // A queue exists but nothing is playing yet (currentQueueIndex is -1
+            // right after a playlist is picked, while the shuffle button is
+            // already visible). Treat that as "shuffle from the top" - reading
+            // queue[-1] pushed undefined into the queue and broke every later
+            // render with "cannot read property 'track' of undefined".
+            const hasCurrent = state.currentQueueIndex >= 0
+                && state.currentQueueIndex < state.queue.length;
+
+            if (!state.isShuffled) {
+                // Enable shuffle
+                state.isShuffled = true;
+                
+                // Save original queue order
+                state.originalQueue = [...state.queue];
+
+                if (hasCurrent) {
+                    // Keep the playing track first, shuffle everything after it.
+                    const currentTrack = state.queue[state.currentQueueIndex];
+                    const otherTracks = state.queue.filter((_, index) => index !== state.currentQueueIndex);
+                    state.queue = [currentTrack, ...shuffleArray(otherTracks)];
+                    state.currentQueueIndex = 0;
+                } else {
+                    // Nothing playing: shuffle the whole queue and leave the
+                    // index untouched so playback still starts from the top.
+                    state.queue = shuffleArray([...state.queue]);
+                }
+
+                showShuffleFeedback('Queue shuffled!');
+            } else {
+                // Disable shuffle - restore original order
+                state.isShuffled = false;
+                
+                if (state.originalQueue.length > 0) {
+                    // Find the playing track's home in the original order. With
+                    // nothing playing there is no track to locate, so just
+                    // restore the order and leave the index alone.
+                    const currentTrack = hasCurrent ? state.queue[state.currentQueueIndex] : null;
+                    const originalIndex = currentTrack
+                        ? state.originalQueue.findIndex(item => item.track.id === currentTrack.track.id)
+                        : -1;
+
+                    // Restore original queue
+                    state.queue = [...state.originalQueue];
+                    if (hasCurrent) {
+                        state.currentQueueIndex = originalIndex >= 0 ? originalIndex : 0;
+                    }
+
+                    // Clear original queue
+                    state.originalQueue = [];
+                }
+                
+                showShuffleFeedback('Queue restored to original order');
+            }
+
+            updateQueueDisplay();
+            updateShuffleButtons();
+
+            // Repaint the fullscreen queue only while it is actually on screen.
+            const fullscreenQueue = document.getElementById('fullscreenQueueOverlay');
+            if (fullscreenQueue && fullscreenQueue.classList.contains('active')) {
+                updateFullscreenQueueDisplay();
+            }
+        }
+
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        // Kept as a thin alias so existing call sites keep working.
+        function showShuffleFeedback(message) {
+            showToast(message);
+        }
+
+        function clearVideoState() {
+            const mainVideo = document.getElementById('mainVideo');
+            const errorOverlay = document.getElementById('videoErrorOverlay');
+            
+            if (mainVideo) {
+                // Stop and reset video
+                mainVideo.pause();
+                mainVideo.currentTime = 0;
+                mainVideo.removeAttribute('src');
+                
+                // Clear any source elements
+                const sourceElements = mainVideo.querySelectorAll('source');
+                sourceElements.forEach(source => source.remove());
+                
+                // Show video element
+                mainVideo.style.display = 'block';
+            }
+            
+            // Remove any error overlay
+            if (errorOverlay) {
+                errorOverlay.remove();
+            }
+        }
+
+        // Play/pause is handled exclusively by the video overlay controls
+        // (videoPlayBtn / spacebar) operating directly on #mainVideo.
+
+        // State management
+        const state = {
+            userProfile: null,
+            isShuffled: false,
+            originalQueue: [],
+            playlists: [],
+            queue: [],
+            currentQueueIndex: -1,
+            originalPlaylistOrder: [],
+            // Availability tally for the playlist header count.
+            availability: { checked: 0, playable: 0, total: 0 },
+            // Bumped on every sweep so a sweep for a playlist the user has
+            // already navigated away from cannot write into the tally above.
+            availabilityGeneration: 0,
+            // trackId -> { available, filePath }. Misses are cached too.
+            availabilityCache: new Map(),
+            // playlistId -> track array, so revisiting a playlist is instant.
+            playlistTrackCache: new Map(),
+            repeatMode: 'off'   // 'off' | 'all' | 'one'
+        };
+
+        // Track/playlist names come from Spotify and land in innerHTML in
+        // several places. Escape before interpolating.
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[c]);
+        }
+
+        const FALLBACK_ART = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSIjMjQyNDI0Ii8+PHBhdGggZD0iTTkgMThWNmw4LTJ2MTIiIHN0cm9rZT0iIzZBNkE2QSIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMTgiIHI9IjIiIGZpbGw9IiM2QTZBNkEiLz48Y2lyY2xlIGN4PSIxNSIgY3k9IjE2IiByPSIyIiBmaWxsPSIjNkE2QTZBIi8+PC9zdmc+';
+
+        /* ---- Toast -------------------------------------------------------
+           Replaces alert() and the old style.cssText #shuffleFeedback node. */
+        function showToast(message, variant) {
+            const region = document.getElementById('toastRegion');
+            if (!region) return;
+
+            const toast = document.createElement('div');
+            toast.className = 'mv-toast' + (variant === 'error' ? ' mv-toast--error' : '');
+            const icon = variant === 'error'
+                ? '<path d="M12 8v5"/><circle cx="12" cy="16.5" r="0.5" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'
+                : '<polyline points="20 6 9 17 4 12"/>';
+            toast.innerHTML = `
+                <svg class="mv-toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>
+                <span>${esc(message)}</span>
+            `;
+            region.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('is-leaving');
+                setTimeout(() => toast.remove(), 220);
+            }, 2600);
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('DOM loaded, initializing...');
+            
+            // Setup playlist shuffle button
+            setupPlaylistShuffleButton();
+            
+            // Setup video event listeners
+            setupVideoEventListeners();
+            
+            // Show loading state for playlists
+            const playlistsList = document.getElementById('playlistsList');
+            if (playlistsList) {
+                playlistsList.innerHTML = `
+                    <div class="mv-loading">
+                        <div class="mv-loading__spinner"></div>
+                        <p>Loading your playlists...</p>
+                    </div>
+                `;
+            }
+            
+            fetchUserProfile();
+            setupTrackSearch();
+            setupQueueControls();
+        });
+
+        /* ---- Spotify session -------------------------------------------- */
+
+        // Refresh a little early so a request can't expire in flight.
+        const TOKEN_REFRESH_MARGIN_MS = 60_000;
+        let refreshInFlight = null;
+
+        function signOut() {
+            ['spotify_access_token', 'spotify_refresh_token', 'spotify_token_expires']
+                .forEach(key => localStorage.removeItem(key));
+            window.location.href = '/signin.html';
+        }
+
+        /**
+         * Exchange the stored refresh token for a fresh access token.
+         *
+         * Access tokens last an hour and nothing ever renewed them, so every
+         * session hard-expired to the sign-in page after 60 minutes even though
+         * a usable refresh token had been sitting in localStorage the whole
+         * time. Concurrent callers share one in-flight request.
+         */
+        function refreshAccessToken() {
+            if (refreshInFlight) return refreshInFlight;
+
+            const refreshToken = localStorage.getItem('spotify_refresh_token');
+            if (!refreshToken) return Promise.resolve(null);
+
+            refreshInFlight = (async () => {
+                try {
+                    const response = await fetch('/api/refresh', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ refresh_token: refreshToken }),
+                    });
+                    if (!response.ok) return null;
+
+                    const data = await response.json();
+                    if (!data.access_token) return null;
+
+                    localStorage.setItem('spotify_access_token', data.access_token);
+                    localStorage.setItem('spotify_token_expires', Date.now() + (data.expires_in * 1000));
+                    // Spotify only sometimes issues a new refresh token; keep
+                    // the existing one when it doesn't.
+                    if (data.refresh_token) {
+                        localStorage.setItem('spotify_refresh_token', data.refresh_token);
+                    }
+                    return data.access_token;
+                } catch (error) {
+                    console.error('Token refresh failed:', error);
+                    return null;
+                } finally {
+                    refreshInFlight = null;
+                }
+            })();
+
+            return refreshInFlight;
+        }
+
+        /** Current access token, refreshed first if it is expired or about to be. */
+        async function getAccessToken() {
+            const token = localStorage.getItem('spotify_access_token');
+            const expiresAt = parseInt(localStorage.getItem('spotify_token_expires'), 10);
+
+            if (token && (!expiresAt || Date.now() < expiresAt - TOKEN_REFRESH_MARGIN_MS)) {
+                return token;
+            }
+            return (await refreshAccessToken()) || token || null;
+        }
+
+        /**
+         * Call the Spotify Web API with a valid token, refreshing once on a 401.
+         * Throws on any other failure; signs out when the session is truly gone.
+         */
+        async function spotifyFetch(url) {
+            let token = await getAccessToken();
+            if (!token) {
+                signOut();
+                throw new Error('Not signed in');
+            }
+
+            let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+            if (response.status === 401) {
+                token = await refreshAccessToken();
+                if (!token) {
+                    signOut();
+                    throw new Error('Session expired');
+                }
+                response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+            }
+
+            if (!response.ok) {
+                throw new Error(`Spotify request failed (${response.status})`);
+            }
+            return response.json();
+        }
+
+        // Function to fetch user profile
+        async function fetchUserProfile() {
+            try {
+                state.userProfile = await spotifyFetch('https://api.spotify.com/v1/me');
+
+                state.userProfile = await response.json();
+                console.log('User profile fetched:', state.userProfile);
+
+                // Update user profile in header
+                const userProfileElement = document.getElementById('userProfile');
+                if (userProfileElement) {
+                    const profileImageUrl = state.userProfile.images?.[0]?.url;
+                    const defaultAvatar = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgMThjLTQuNDEgMC04LTMuNTktOC04czMuNTktOCA4LTggOCAzLjU5IDggOC0zLjU5IDgtOCA4em0tMS00aDJWN2gtMnY5eiIgZmlsbD0iIzY2NjY2NiIvPjwvc3ZnPg=='
+                    
+                    userProfileElement.innerHTML = `
+                        <div class="mv-header__user-menu">
+                            <button class="mv-header__user-button" aria-expanded="false" aria-controls="userDropdown">
+                                <img src="${esc(profileImageUrl || defaultAvatar)}"
+                                     alt=""
+                                     class="mv-header__user-avatar"
+                                     onerror="this.onerror=null; this.src='${defaultAvatar}';">
+                                <span class="mv-header__user-name">${esc(state.userProfile.display_name || '')}</span>
+                                <svg class="mv-header__user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </button>
+                            <div class="mv-header__dropdown" id="userDropdown" aria-hidden="true">
+                                <div class="mv-header__dropdown-section">
+                                    <button class="mv-header__dropdown-item" data-action="profile">
+                                        <svg class="mv-header__dropdown-icon" viewBox="0 0 24 24" width="20" height="20">
+                                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                                        </svg>
+                                        View Profile
+                                    </button>
+                                </div>
+                                <div class="mv-header__dropdown-section">
+                                    <button class="mv-header__dropdown-item mv-header__dropdown-item--danger" data-action="signout">
+                                        <svg class="mv-header__dropdown-icon" viewBox="0 0 24 24" width="20" height="20">
+                                            <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                                        </svg>
+                                        Sign Out
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    // Setup dropdown event listeners after creating the elements
+                    const userButton = userProfileElement.querySelector('.mv-header__user-button');
+                    const dropdown = userProfileElement.querySelector('.mv-header__dropdown');
+                    setupDropdownListeners(userButton, dropdown);
+                }
+
+                // The welcome heading is rendered before this fetch resolves, so
+                // it has to be refreshed here - otherwise it permanently read
+                // "Welcome back" and never picked up the user's name.
+                renderWelcomeTitle();
+
+                await fetchUserPlaylists();
+            } catch (error) {
+                console.error('Error fetching user profile:', error);
+                window.location.href = '/signin.html';
+            }
+        }
+
+        // Function to handle menu actions
+        function handleMenuAction(action) {
+            if (!state.userProfile) {
+                console.error('User profile not loaded');
+                return;
+            }
+
+            switch(action) {
+                case 'profile':
+                    window.open('https://open.spotify.com/user/' + state.userProfile.id, '_blank');
+                    break;
+                case 'signout':
+                    signOut();
+                    break;
+            }
+        }
+
+        // Function to toggle dropdown
+        function toggleDropdown(userButton, dropdown) {
+            const isExpanded = userButton.getAttribute('aria-expanded') === 'true';
+            userButton.setAttribute('aria-expanded', !isExpanded);
+            dropdown.setAttribute('aria-hidden', isExpanded);
+        }
+
+        // Function to close dropdown
+        function closeDropdown(userButton, dropdown) {
+            userButton.setAttribute('aria-expanded', 'false');
+            dropdown.setAttribute('aria-hidden', 'true');
+        }
+
+        // Function to setup dropdown event listeners
+        function setupDropdownListeners(userButton, dropdown) {
+            if (!userButton || !dropdown) return;
+
+            // Toggle dropdown on button click
+            userButton.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleDropdown(userButton, dropdown);
+            });
+
+            // Handle menu item clicks
+            const menuItems = dropdown.querySelectorAll('.mv-header__dropdown-item');
+            menuItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const action = item.getAttribute('data-action');
+                    handleMenuAction(action);
+                    closeDropdown(userButton, dropdown);
+                });
+            });
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            const userButton = document.querySelector('.mv-header__user-button');
+            const dropdown = document.querySelector('.mv-header__dropdown');
+            
+            if (userButton && dropdown && !userButton.contains(e.target) && !dropdown.contains(e.target)) {
+                closeDropdown(userButton, dropdown);
+            }
+        });
+
+        /**
+         * Page through a Spotify collection endpoint.
+         *
+         * The first page reports `total`, so every remaining page can be
+         * requested at once instead of following `next` one hop at a time.
+         * Serial paging cost one full round trip per page - noticeable at 50
+         * playlists per page, and worse at 100 tracks per page.
+         */
+        async function fetchAllPages(baseUrl, pageSize) {
+            const separator = baseUrl.includes('?') ? '&' : '?';
+            const first = await spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=0`);
+
+            const total = first.total || first.items.length;
+            const offsets = [];
+            for (let offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
+
+            const rest = await Promise.all(offsets.map(offset =>
+                spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=${offset}`)
+            ));
+
+            return [...first.items, ...rest.flatMap(page => page.items)];
+        }
+
+        async function fetchUserPlaylists() {
+            try {
+                // Spotify returns a null entry for a playlist that has been
+                // deleted but is still referenced by the user's library.
+                const playlists = await fetchAllPages('https://api.spotify.com/v1/me/playlists', 50);
+                state.playlists = playlists.filter(Boolean);
+                renderPlaylists(state.playlists);
+                renderPlaylistCount();
+            } catch (error) {
+                console.error('Error in fetchUserPlaylists:', error);
+                const playlistsList = document.getElementById('playlistsList');
+                if (playlistsList) {
+                    playlistsList.innerHTML = `
+                        <div class="mv-error">
+                            <span class="mv-error__title">Could not load playlists</span>
+                            <p>${esc(error.message)}</p>
+                            <button class="mv-btn mv-btn--secondary mv-btn--small" onclick="location.reload()">Try again</button>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        function renderPlaylists(playlists) {
+            const playlistList = document.getElementById('playlistsList');
+            if (!playlistList) {
+                console.error('Playlist list element not found!');
+                return;
+            }
+            
+            playlistList.innerHTML = '';
+            
+            if (!playlists || playlists.length === 0) {
+                playlistList.innerHTML = `
+                    <div class="mv-empty-state">
+                        <p>No playlists found</p>
+                        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">
+                            Create playlists on Spotify to see them here.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+            
+            console.log(`Rendering ${playlists.length} playlists...`);
+            
+            playlists.forEach((playlist, index) => {
+                try {
+                    // Safe access to playlist properties
+                    const playlistImageUrl = playlist.images && playlist.images.length > 0 ? playlist.images[0].url : null;
+                    const defaultImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgMThjLTQuNDEgMC04LTMuNTktOC04czMuNTktOCA4LTggOCAzLjU5IDggOC0zLjU5IDgtOCA4em0tMS00aDJWN2gtMnY5eiIgZmlsbD0iIzY2NjY2NiIvPjwvc3ZnPg==';
+                    const playlistName = playlist.name || 'Unnamed Playlist';
+                    const trackCount = playlist.tracks?.total || 0;
+                    
+                    console.log(`Rendering playlist ${index + 1}: "${playlistName}" (${trackCount} tracks)`);
+                    
+                    const playlistItem = document.createElement('button');
+                    playlistItem.className = 'mv-playlist-item';
+                    playlistItem.dataset.playlistId = playlist.id;
+                    playlistItem.innerHTML = `
+                        <img src="${esc(playlistImageUrl || defaultImage)}"
+                             alt=""
+                             class="mv-playlist-item__image"
+                             onerror="this.src='${defaultImage}'">
+                        <div class="mv-playlist-item__info">
+                            <div class="mv-playlist-item__name">${esc(playlistName)}</div>
+                            <div class="mv-playlist-item__tracks">${trackCount} tracks</div>
+                        </div>
+                        <svg class="mv-playlist-item__play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                    `;
+                    playlistItem.addEventListener('click', async () => {
+                        // Remove .active from all playlist items
+                        document.querySelectorAll('.mv-playlist-item').forEach(item => item.classList.remove('active'));
+                        // Add .active to the clicked item
+                        playlistItem.classList.add('active');
+
+                        // Reveal the player (tracks render into #playlistTracks, which lives
+                        // inside #playerPage — previously only the logo click un-hid it).
+                        const welcomePage = document.getElementById('welcomePage');
+                        const playerPage = document.getElementById('playerPage');
+                        if (welcomePage) welcomePage.style.display = 'none';
+                        if (playerPage) playerPage.style.display = 'flex';
+                        applyRailPreference();
+
+                        try {
+                            document.getElementById('selectedPlaylistName').textContent = playlistName;
+                            
+                            // Show loading indicator
+                            const trackList = document.getElementById('playlistTracks');
+                            if (trackList) {
+                                trackList.innerHTML = `
+                                    ${Array.from({ length: 12 }, (_, i) => `
+                                        <div class="mv-skeleton-row">
+                                            <span class="mv-skeleton-row__bar" style="width:${52 + (i * 13) % 34}%"></span>
+                                        </div>`).join('')}
+                                `;
+                            }
+                            
+                            // Re-selecting a playlist used to refetch every page
+                            // from Spotify; the track list never changes within
+                            // a session, so serve it from memory the second time.
+                            let allTracks = state.playlistTrackCache.get(playlist.id);
+                            if (!allTracks) {
+                                allTracks = await fetchAllPages(
+                                    `https://api.spotify.com/v1/playlists/${playlist.id}/tracks`, 100
+                                );
+                                state.playlistTrackCache.set(playlist.id, allTracks);
+                            }
+
+                            // Update the playlist info to show actual loaded tracks
+                            const playlistInfo = document.querySelector('.mv-playlist-item.active .mv-playlist-item__tracks');
+                            if (playlistInfo) {
+                                playlistInfo.textContent = `${allTracks.length} tracks loaded`;
+                            }
+                            
+                            await renderTracks(allTracks);
+                        } catch (error) {
+                            console.error('Error fetching tracks:', error);
+                            const trackList = document.getElementById('playlistTracks');
+                            if (trackList) {
+                                trackList.innerHTML = `
+                                    <div class="mv-error">
+                                        <span class="mv-error__title">Could not load tracks</span>
+                                        <p>${esc(error.message)}</p>
+                                        <button class="mv-btn mv-btn--secondary mv-btn--small" onclick="location.reload()">Try again</button>
+                                    </div>
+                                `;
+                            }
+                        }
+                    });
+                    playlistList.appendChild(playlistItem);
+                } catch (error) {
+                    console.error(`Error rendering playlist ${index + 1}:`, error);
+                    // Create a fallback playlist item for this problematic playlist
+                    const playlistItem = document.createElement('button');
+                    playlistItem.className = 'mv-playlist-item mv-playlist-item--error';
+                    playlistItem.innerHTML = `
+                        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgMThjLTQuNDEgMC04LTMuNTktOC04czMuNTktOCA4LTggOCAzLjU5IDggOC0zLjU5IDgtOCA4em0tMS00aDJWN2gtMnY5eiIgZmlsbD0iIzY2NjY2NiIvPjwvc3ZnPg=="
+                             alt="Error"
+                             class="mv-playlist-item__image">
+                        <div class="mv-playlist-item__info">
+                            <div class="mv-playlist-item__name">Error Loading Playlist</div>
+                            <div class="mv-playlist-item__tracks">Click to retry</div>
+                        </div>
+                    `;
+                    playlistList.appendChild(playlistItem);
+                }
+            });
+        }
+
+        // Check if a video is available in the local database
+        /**
+         * Resolve a list of tracks in one request, using the local cache first.
+         *
+         * Results are cached by track id - including misses - so that switching
+         * back to a playlist, or skipping across a run of unavailable tracks,
+         * costs nothing. `invalidateAvailability()` clears an entry after a
+         * download changes the answer.
+         *
+         * @returns {Promise<Array<{available:boolean, filePath?:string}>>}
+         *          one entry per input track, in the same order.
+         */
+        async function fetchAvailability(tracks) {
+            const results = new Array(tracks.length);
+            const needed = [];
+
+            tracks.forEach((track, i) => {
+                const cached = track.trackId && state.availabilityCache.get(track.trackId);
+                if (cached) results[i] = cached;
+                else needed.push({ track, i });
+            });
+
+            if (needed.length) {
+                const response = await fetch('/api/check-videos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tracks: needed.map(n => n.track) }),
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+
+                needed.forEach((n, k) => {
+                    const result = (data.results && data.results[k]) || { available: false };
+                    results[n.i] = result;
+                    if (n.track.trackId) state.availabilityCache.set(n.track.trackId, result);
+                });
+            }
+
+            return results;
+        }
+
+        /** Single-track convenience wrapper over fetchAvailability. */
+        async function checkVideoAvailability(trackName, artistName, trackId) {
+            try {
+                const [result] = await fetchAvailability([{ trackName, artistName, trackId }]);
+                return result;
+            } catch (error) {
+                console.error('Error checking video availability:', error);
+                return { available: false, trackName, artistName, error: error.message };
+            }
+        }
+
+        /** Forget a cached answer, e.g. after downloading or replacing a video. */
+        function invalidateAvailability(trackId) {
+            if (trackId) state.availabilityCache.delete(trackId);
+        }
+
+        // Rows carry only ids in their dataset; delegated handlers look the full
+        // track object back up here.
+        const renderedTrackById = new Map();
+
+        // One set of listeners for the whole track list instead of three per row.
+        function setupTrackListDelegation(trackList) {
+            if (trackList.dataset.delegated === 'true') return;
+            trackList.dataset.delegated = 'true';
+
+            // `error` does not bubble, so listen in the capture phase. This keeps
+            // the ~400 char FALLBACK_ART data URI out of every row's markup.
+            trackList.addEventListener('error', (e) => {
+                const img = e.target;
+                if (img && img.tagName === 'IMG' && img.src !== FALLBACK_ART) {
+                    img.src = FALLBACK_ART;
+                }
+            }, true);
+
+            trackList.addEventListener('click', async (e) => {
+                const trackItem = e.target.closest('.mv-track-item');
+                if (!trackItem) return;
+
+                const track = renderedTrackById.get(trackItem.dataset.trackId);
+                if (!track) return;
+
+                const artistName = trackItem.dataset.artistName;
+
+                // Don't trigger track play if clicking on buttons
+                const actionBtn = e.target.closest('.download-btn, .replace-btn');
+                if (actionBtn) {
+                    e.stopPropagation();
+                    showYouTubeModal(
+                        track.name,
+                        artistName,
+                        actionBtn.classList.contains('replace-btn') ? 'replace' : 'download',
+                        track.id
+                    );
+                    return;
+                }
+
+                // Check if we need to check availability first
+                if (!trackItem.dataset.availabilityChecked) {
+                    await checkAndUpdateTrackAvailability(trackItem);
+                }
+
+                const isAvailable = trackItem.classList.contains('mv-track-item--available');
+
+                if (!isAvailable) {
+                    // Show message for unavailable tracks
+                    const videoContainer = document.getElementById('videoContainer');
+                    const mainVideo = document.getElementById('mainVideo');
+
+                    if (videoContainer && mainVideo) {
+                        clearVideoState();
+                        mainVideo.style.display = 'none';
+
+                        let errorOverlay = document.getElementById('videoErrorOverlay');
+                        if (!errorOverlay) {
+                            errorOverlay = document.createElement('div');
+                            errorOverlay.id = 'videoErrorOverlay';
+                            errorOverlay.className = 'mv-video-error-overlay';
+                            videoContainer.appendChild(errorOverlay);
+                        }
+
+                        errorOverlay.innerHTML = `
+                            <h3 class="mv-video-error-overlay__title">No video for this track</h3>
+                            <p class="mv-video-error-overlay__meta">${esc(track.name)} &middot; ${esc(track.artists.map(a => a.name).join(', '))}</p>
+                            <button class="mv-btn mv-btn--primary mv-btn--small" id="overlayDownloadBtn">Download video</button>
+                        `;
+
+                        const overlayBtn = document.getElementById('overlayDownloadBtn');
+                        if (overlayBtn) {
+                            overlayBtn.addEventListener('click', () => {
+                                showYouTubeModal(track.name, track.artists.map(a => a.name).join(', '), 'download', track.id);
+                            });
+                        }
+
+                        updateSongInfo(track);
+                    }
+                    return;
+                }
+
+                // Remove .active from all track items
+                document.querySelectorAll('.mv-track-item').forEach(item => item.classList.remove('active'));
+                // Add .active to the clicked item
+                trackItem.classList.add('active');
+
+                // Add the clicked track to the queue and play it immediately
+                await playSelectedTrack(track);
+            });
+        }
+
+        async function renderTracks(tracks) {
+            const trackList = document.getElementById('playlistTracks');
+            if (!trackList) {
+                console.error('Track list element not found');
+                return;
+            }
+            
+            trackList.innerHTML = '';
+            
+            if (!tracks || tracks.length === 0) {
+                trackList.innerHTML = `
+                    <div class="mv-empty-state">
+                        <p>No tracks found in this playlist</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Save the original playlist order and initialize queue
+            state.originalPlaylistOrder = [...tracks];
+            state.currentQueueIndex = -1;
+            
+            // Filter out any null tracks and tracks without required properties
+            const validTracks = tracks.filter(item => 
+                item && 
+                item.track && 
+                item.track.id && 
+                item.track.name && 
+                item.track.artists
+            );
+            
+            if (validTracks.length === 0) {
+                trackList.innerHTML = `
+                    <div class="mv-error">
+                        <p>No valid tracks found in this playlist</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Reset the header tally; batches fill it in as they resolve.
+            state.availability = { checked: 0, playable: 0, total: validTracks.length };
+            renderAvailabilityCount();
+
+            setupTrackListDelegation(trackList);
+            renderedTrackById.clear();
+
+            // Rows are built off-document and inserted once; a 200-track playlist
+            // used to cost 200 live DOM insertions.
+            const trackFragment = document.createDocumentFragment();
+
+            // Build track list quickly without checking availability upfront
+            for (let idx = 0; idx < validTracks.length; idx++) {
+                const item = validTracks[idx];
+                const track = item.track;
+                const artistName = track.artists.map(a => a.name).join(', ');
+                
+                const trackItem = document.createElement('div');
+                trackItem.className = 'mv-track-item';
+                trackItem.dataset.trackId = track.id;
+                trackItem.dataset.trackName = track.name;
+                trackItem.dataset.artistName = artistName;
+                // Cached lowercase haystack so the search filter is a string
+                // compare instead of two DOM reads per row per keystroke.
+                trackItem.dataset.searchText = `${track.name} · ${artistName}`.toLowerCase();
+
+                renderedTrackById.set(track.id, track);
+
+                // Row carries both densities; CSS shows the parts each one needs.
+                trackItem.innerHTML = `
+                    <span class="mv-track-item__index">
+                        <span class="mv-track-item__index-num">${idx + 1}</span>
+                        <span class="mv-track-item__index-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+                        <span class="mv-track-item__index-eq st-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+                    </span>
+                    <img src="${esc(track.album?.images?.[0]?.url || FALLBACK_ART)}"
+                         alt=""
+                         class="mv-track-item__image">
+                    <div class="mv-track-item__info">
+                        <div class="mv-track-item__name">${esc(track.name)}<span class="mv-track-item__inline-artist"> &middot; ${esc(artistName)}</span></div>
+                        <div class="mv-track-item__artist">${esc(artistName)}</div>
+                    </div>
+                    <div class="mv-track-item__actions">
+                        <button class="mv-btn mv-btn--secondary mv-btn--row download-btn" data-track-id="${esc(track.id)}" data-track-name="${esc(track.name)}" data-artist-name="${esc(artistName)}" title="Download this video">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Download
+                        </button>
+                        <button class="mv-icon-btn mv-icon-btn--sm replace-btn" data-track-id="${esc(track.id)}" data-track-name="${esc(track.name)}" data-artist-name="${esc(artistName)}" title="Replace this video" aria-label="Replace this video">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                    </div>
+                    <span class="mv-track-item__status st-skeleton" aria-hidden="true"></span>
+                    <span class="mv-track-item__marker" title="Checking availability"></span>
+                    <span class="mv-track-item__duration">${track.duration_ms ? formatTime(track.duration_ms / 1000) : ''}</span>
+                `;
+                trackItem.classList.add('is-checking');
+                trackFragment.appendChild(trackItem);
+            }
+
+            // One live insertion for the whole playlist.
+            trackList.appendChild(trackFragment);
+            
+            // Update original playlist order with all tracks (no filtering)
+            state.originalPlaylistOrder = validTracks;
+            
+            // Generate queue based on current shuffle state (only available tracks)
+            generateQueue();
+            
+            // Update shuffle button visibility
+            updateShuffleButtonVisibility();
+            
+            console.log(`Loaded ${validTracks.length} tracks`);
+            
+            // Check availability for all tracks in the background
+            checkAllTracksAvailability();
+        }
+
+        // Play a track the user clicked in the playlist.
+        async function playSelectedTrack(track) {
+            // Prefer the track's existing position in the queue so shuffle order and any
+            // custom queue ordering are preserved (this used to rebuild the queue from the
+            // playlist every time, silently undoing shuffle).
+            let idx = state.queue.findIndex(item => item.track.id === track.id);
+
+            if (idx === -1) {
+                // Nothing queued yet — seed the queue from the current playlist.
+                state.queue = [...state.originalPlaylistOrder];
+                idx = state.queue.findIndex(item => item.track.id === track.id);
+            }
+
+            if (idx === -1) return;
+            await playTrackByIndex(idx);
+        }
+
+        // Setup video event listeners
+        function setupVideoEventListeners() {
+            const mainVideo = document.getElementById('mainVideo');
+            if (mainVideo && !mainVideo.hasAttribute('data-listeners-setup')) {
+                console.log('Setting up video event listeners');
+                
+                mainVideo.addEventListener('play', () => {
+                    updateVideoPlayButton(true);
+                });
+
+                mainVideo.addEventListener('pause', () => {
+                    updateVideoPlayButton(false);
+                });
+
+                mainVideo.addEventListener('timeupdate', () => {
+                    updateVideoProgress();
+                });
+
+                mainVideo.addEventListener('ended', async () => {
+                    updateVideoPlayButton(false);
+
+                    // repeat-one replays in place; repeat-all wraps at the end.
+                    if (state.repeatMode === 'one') {
+                        mainVideo.currentTime = 0;
+                        try { await mainVideo.play(); } catch (e) { console.error(e); }
+                        return;
+                    }
+
+                    const isLast = state.currentQueueIndex >= state.queue.length - 1;
+                    if (isLast && state.repeatMode === 'all' && state.queue.length) {
+                        await playTrackByIndex(0);
+                        return;
+                    }
+
+                    await playNextTrack();
+                });
+
+                mainVideo.addEventListener('loadedmetadata', () => {
+                    updateVideoProgress();
+                });
+                
+                mainVideo.setAttribute('data-listeners-setup', 'true');
+            }
+        }
+
+        // Setup playlist shuffle button
+        function setupPlaylistShuffleButton() {
+            const shuffleBtn = document.getElementById('playlistShufflePlayBtn');
+            if (shuffleBtn) {
+                shuffleBtn.addEventListener('click', async () => {
+                    await shuffleAndPlayRandom();
+                });
+                
+                // Initially hide the button
+                shuffleBtn.style.display = 'none';
+            }
+        }
+
+        // Update shuffle button visibility
+        function updateShuffleButtonVisibility() {
+            const shuffleBtn = document.getElementById('playlistShufflePlayBtn');
+            if (shuffleBtn) {
+                if (state.originalPlaylistOrder.length > 0) {
+                    shuffleBtn.style.display = 'flex';
+                } else {
+                    shuffleBtn.style.display = 'none';
+                }
+            }
+        }
+
+        // Shuffle and play a random song from the current playlist
+        async function shuffleAndPlayRandom() {
+            if (state.originalPlaylistOrder.length === 0) {
+                console.log('No tracks available to shuffle');
+                return;
+            }
+
+            // Get a random track from the original playlist
+            const randomIndex = Math.floor(Math.random() * state.originalPlaylistOrder.length);
+            const randomTrack = state.originalPlaylistOrder[randomIndex];
+            
+            if (randomTrack && randomTrack.track) {
+                // Enable shuffle mode
+                state.isShuffled = true;
+                
+                const shuffledQueue = shuffleArray(state.originalPlaylistOrder);
+
+                // Find the selected track in the shuffled array and move it to the front
+                const selectedTrackIndex = shuffledQueue.findIndex(item => item.track.id === randomTrack.track.id);
+                if (selectedTrackIndex !== -1) {
+                    const selectedTrack = shuffledQueue.splice(selectedTrackIndex, 1)[0];
+                    shuffledQueue.unshift(selectedTrack);
+                }
+                
+                // Set the new queue and current index
+                state.queue = shuffledQueue;
+                state.currentQueueIndex = 0;
+                
+                // Update queue display
+                updateQueueDisplay();
+                
+                // Play the selected track
+                await playCurrentTrack();
+                
+                // Show feedback
+                showShuffleFeedback('Shuffled and playing random song!');
+                
+                console.log('Shuffled and playing:', randomTrack.track.name);
+                console.log('Queue length:', state.queue.length);
+            }
+        }
+
+        // Function to play the current track in the queue.
+        // Thin wrapper around playTrackByIndex so there is a single playback code path
+        // (this used to be a near-duplicate that forgot to refresh the queue display,
+        // which is why the "now playing" highlight drifted out of sync).
+        async function playCurrentTrack() {
+            await playTrackByIndex(state.currentQueueIndex);
+        }
+
+        async function playTrackByIndex(index) {
+            if (index < 0 || index >= state.queue.length) return;
+            
+            // Clear any previous video state first
+            clearVideoState();
+            
+            state.currentQueueIndex = index;
+            const item = state.queue[index];
+            if (!item || !item.track) return;
+            
+            // Remove .active from all track items
+            document.querySelectorAll('.mv-track-item').forEach(item => item.classList.remove('active'));
+            
+            // Add .active to the correct item in the playlist
+            const trackList = document.getElementById('playlistTracks');
+            if (trackList) {
+                const trackDivs = Array.from(trackList.children);
+                const playlistIndex = trackDivs.findIndex(div => div.dataset.trackId === item.track.id);
+                if (playlistIndex !== -1) {
+                    trackDivs[playlistIndex].classList.add('active');
+                }
+            }
+            
+            // Update queue display to show current track
+            updateQueueDisplay();
+            
+            // Update song info display
+            updateSongInfo(item.track);
+            
+            // Play the video
+            const track = item.track;
+            
+            const artistName = track.artists.map(a => a.name).join(', ');
+            const videoCheck = await checkVideoAvailability(track.name, artistName, track.id);
+
+            if (videoCheck.available) {
+                // Use the file path as-is (already in correct format)
+                const videoUrl = `/api/video/${encodeURIComponent(videoCheck.filePath)}`;
+
+                // Get the main video element
+                const mainVideo = document.getElementById('mainVideo');
+                const videoSongTitle = document.getElementById('videoSongTitle');
+                const videoSongArtist = document.getElementById('videoSongArtist');
+                
+                if (mainVideo) {
+                    // Set new video source
+                    mainVideo.src = videoUrl;
+                    
+                    // Force reload the video
+                    mainVideo.load();
+                    
+                    // Update song info
+                    if (videoSongTitle && videoSongArtist) {
+                        videoSongTitle.textContent = track.name;
+                        videoSongArtist.textContent = track.artists.map(a => a.name).join(', ');
+                    }
+                    
+                    // Set up fullscreen controls (wired once internally)
+                    setupFullscreenControls(mainVideo);
+
+                    // Autoplay once the data is ready. Using the .onloadeddata property
+                    // (instead of addEventListener) means a rapid track switch overwrites
+                    // any pending handler, so a stale handler can't autoplay a skipped track.
+                    mainVideo.onloadeddata = () => {
+                        mainVideo.play().catch(error => {
+                            console.log('Autoplay prevented:', error);
+                        });
+                    };
+                }
+            } else {
+                // Track is not available, skip to next available track
+                console.log(`Track "${track.name}" by "${artistName}" is not available, skipping to next available track`);
+                const nextAvailableIndex = await skipToNextAvailable();
+                
+                if (nextAvailableIndex !== -1) {
+                    // Found an available track, play it
+                    await playTrackByIndex(nextAvailableIndex);
+                    return;
+                } else {
+                    // No available tracks found - show message
+                    console.log('No available tracks found in playlist');
+                    return;
+                }
+            }
+        }
+
+        // Update next/previous track functions to use skip logic
+        async function playNextTrack() {
+            if (state.queue.length === 0) return;
+            
+            // Move to the next song in the queue
+            state.currentQueueIndex++;
+            
+            // If we've reached the end of the queue, stop playing
+            if (state.currentQueueIndex >= state.queue.length) {
+                state.currentQueueIndex = -1;
+                clearVideoState();
+                updateQueueDisplay();
+                return;
+            }
+            
+            // Play the next song
+            await playCurrentTrack();
+        }
+
+        /**
+         * Step through the queue by `delta` (-1 for previous, +1 for next).
+         * Wraps around only when repeat-all is on; otherwise the ends are ends.
+         */
+        async function playRelative(delta) {
+            if (state.queue.length === 0) return;
+
+            let index = state.currentQueueIndex + delta;
+            if (index < 0 || index >= state.queue.length) {
+                if (state.repeatMode !== 'all') return;
+                index = (index + state.queue.length) % state.queue.length;
+            }
+            await playTrackByIndex(index);
+        }
+
+
+        // Wire up next/prev buttons
+
+        // Setup queue controls
+        function setupQueueControls() {
+            const clearQueueBtn = document.getElementById('clearQueueBtn');
+            const modalNewShuffleBtn = document.getElementById('modalNewShuffleBtn');
+            const modalShuffleBtn = document.getElementById('modalShuffleBtn');
+            const closeQueueModalBtn = document.getElementById('closeQueueModal');
+            const queueModalOverlay = document.getElementById('queueModalOverlay');
+            
+            if (clearQueueBtn) {
+                clearQueueBtn.addEventListener('click', clearQueue);
+            }
+            if (modalNewShuffleBtn) {
+                modalNewShuffleBtn.addEventListener('click', createNewRandomQueue);
+            }
+            if (modalShuffleBtn) {
+                modalShuffleBtn.addEventListener('click', toggleShuffle);
+            }
+            if (closeQueueModalBtn) {
+                closeQueueModalBtn.addEventListener('click', hideQueueModal);
+            }
+            if (queueModalOverlay) {
+                queueModalOverlay.addEventListener('click', hideQueueModal);
+            }
+            
+            // Close modal on escape key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    hideQueueModal();
+                }
+            });
+        }
+
+        // Create new random queue
+        function createNewRandomQueue() {
+            if (state.originalPlaylistOrder.length === 0) return;
+            
+            // Create a completely new random order
+            state.queue = shuffleArray(state.originalPlaylistOrder);
+            state.currentQueueIndex = -1;
+            
+            updateQueueDisplay();
+            updateModalQueueDisplay();
+            
+            // Show feedback
+            const modal = document.getElementById('queueModal');
+            if (modal) {
+                const newShuffleBtn = document.getElementById('modalNewShuffleBtn');
+                if (newShuffleBtn) {
+                    newShuffleBtn.style.color = 'var(--color-spotify)';
+                    setTimeout(() => {
+                        newShuffleBtn.style.color = '';
+                    }, 500);
+                }
+            }
+        }
+
+        // Open queue modal
+        function openQueueModal() {
+            const modal = document.getElementById('queueModal');
+            if (modal) {
+                modal.classList.add('active');
+                updateModalQueueDisplay();
+                updateShuffleButtons();
+            }
+        }
+
+        // Close queue modal
+        function hideQueueModal() {
+            const modal = document.getElementById('queueModal');
+            if (modal) {
+                modal.classList.remove('active');
+            }
+        }
+
+        // Toggle queue modal
+        function toggleQueue() {
+            if (isFullscreen) {
+                // Show fullscreen queue overlay
+                toggleFullscreenQueue();
+            } else {
+                // Show regular queue modal
+                const modal = document.getElementById('queueModal');
+                if (modal) {
+                    if (modal.classList.contains('active')) {
+                        hideQueueModal();
+                    } else {
+                        openQueueModal();
+                    }
+                }
+            }
+        }
+
+        // One set of listeners per queue container instead of two per row.
+        // Handlers read dataset.index off the row rather than deriving it from
+        // DOM position: the inline panel renders only from state.currentQueueIndex
+        // forward, so its first row is not index 0.
+        function setupQueueListDelegation(list, isModal) {
+            if (list.dataset.delegated === 'true') return;
+            list.dataset.delegated = 'true';
+
+            // The error event does not bubble; capture it so FALLBACK_ART lives in
+            // one place instead of being inlined into every row's onerror attribute.
+            list.addEventListener('error', (e) => {
+                const img = e.target;
+                if (img && img.tagName === 'IMG' && img.src !== FALLBACK_ART) {
+                    img.src = FALLBACK_ART;
+                }
+            }, true);
+
+            list.addEventListener('click', async (e) => {
+                const row = e.target.closest('.mv-queue-item');
+                if (!row) return;
+
+                const index = parseInt(row.dataset.index, 10);
+                if (!Number.isInteger(index)) return;
+
+                if (e.target.closest('.mv-queue-item__action--delete')) {
+                    e.stopPropagation();
+                    removeFromQueue(index);
+                    if (isModal) updateModalQueueDisplay();
+                    return;
+                }
+
+                // The play button has its own document-level delegate.
+                if (e.target.closest('.mv-queue-item__action')) return;
+
+                await playTrackByIndex(index);
+                if (isModal) updateModalQueueDisplay(); // Refresh modal display
+            });
+        }
+
+        // Update modal queue display
+        function updateModalQueueDisplay() {
+            const modalQueueList = document.getElementById('modalQueueList');
+            if (!modalQueueList) return;
+            
+            if (state.queue.length === 0) {
+                modalQueueList.innerHTML = `
+                    <div class="mv-queue-empty">
+                        <p>No tracks in queue</p>
+                        <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">Select a playlist to add tracks to the queue</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            modalQueueList.innerHTML = '';
+            setupQueueListDelegation(modalQueueList, true);
+
+            const modalFragment = document.createDocumentFragment();
+
+            state.queue.forEach((item, index) => {
+                const track = item.track;
+                const queueItem = document.createElement('div');
+                queueItem.className = 'mv-queue-item';
+                queueItem.dataset.index = index;
+
+                if (index === state.currentQueueIndex) {
+                    queueItem.classList.add('active');
+                }
+
+                queueItem.innerHTML = `
+                    <svg class="mv-queue-item__drag-handle" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/>
+                        <circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/>
+                        <circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/>
+                    </svg>
+                    <img src="${esc(track.album?.images?.[0]?.url || FALLBACK_ART)}"
+                         alt=""
+                         class="mv-queue-item__image">
+                    <div class="mv-queue-item__info">
+                        <div class="mv-queue-item__name">${esc(track.name)}</div>
+                        <div class="mv-queue-item__artist">${esc(track.artists.map(a => a.name).join(', '))}</div>
+                    </div>
+                    <span class="mv-queue-item__duration">${track.duration_ms ? formatTime(track.duration_ms / 1000) : ''}</span>
+                    <div class="mv-queue-item__actions">
+                        <button class="mv-icon-btn mv-icon-btn--sm mv-queue-item__action mv-queue-item__action--play" title="Play now" aria-label="Play now">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        </button>
+                        <button class="mv-icon-btn mv-icon-btn--sm mv-queue-item__action mv-queue-item__action--delete" title="Remove from queue" aria-label="Remove from queue">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                `;
+
+                modalFragment.appendChild(queueItem);
+            });
+
+            modalQueueList.appendChild(modalFragment);
+            
+            // Setup drag and drop for modal
+            setupModalDragAndDrop();
+        }
+
+        // There are four shuffle buttons across the player, the inline queue
+        // panel, the queue modal and the fullscreen overlay. They reflect one
+        // piece of state, so they are painted together - the inline button in
+        // particular used to toggle shuffle without ever showing it was on.
+        const SHUFFLE_BUTTON_IDS = [
+            'videoShuffleBtn', 'inlineShuffleBtn', 'modalShuffleBtn', 'fullscreenShuffleBtn',
+        ];
+
+        function updateShuffleButtons() {
+            SHUFFLE_BUTTON_IDS.forEach(id => {
+                const button = document.getElementById(id);
+                if (button) {
+                    button.classList.toggle('active', state.isShuffled);
+                    button.setAttribute('aria-pressed', String(state.isShuffled));
+                }
+            });
+        }
+
+        // Fullscreen Queue Functions
+        function toggleFullscreenQueue() {
+            const fullscreenQueue = document.getElementById('fullscreenQueueOverlay');
+            if (fullscreenQueue) {
+                if (fullscreenQueue.classList.contains('active')) {
+                    hideFullscreenQueue();
+                } else {
+                    showFullscreenQueue();
+                }
+            }
+        }
+
+        function showFullscreenQueue() {
+            const fullscreenQueue = document.getElementById('fullscreenQueueOverlay');
+            if (fullscreenQueue) {
+                fullscreenQueue.classList.add('active');
+                updateFullscreenQueueDisplay();
+                updateShuffleButtons();
+            }
+        }
+
+        function hideFullscreenQueue() {
+            const fullscreenQueue = document.getElementById('fullscreenQueueOverlay');
+            if (fullscreenQueue) {
+                fullscreenQueue.classList.remove('active');
+            }
+        }
+
+        function updateFullscreenQueueDisplay() {
+            const fullscreenQueueList = document.getElementById('fullscreenQueueList');
+            if (!fullscreenQueueList) return;
+
+            if (state.queue.length === 0) {
+                fullscreenQueueList.innerHTML = `
+                    <div style="color: var(--color-text-secondary); text-align: center; padding: 2rem;">
+                        <p>Queue is empty</p>
+                        <p style="font-size: 0.9rem; margin-top: 0.5rem;">Add songs from a playlist to start playing</p>
+                    </div>
+                `;
+                return;
+            }
+
+            fullscreenQueueList.innerHTML = state.queue.map((item, index) => {
+                const track = item.track;
+                const isActive = index === state.currentQueueIndex;
+                const albumArtUrl = track.album?.images?.[0]?.url || FALLBACK_ART;
+
+                return `
+                    <div class="mv-fullscreen-queue-item ${isActive ? 'active' : ''}" data-index="${index}" draggable="true">
+                        <img src="${esc(albumArtUrl)}" alt="" class="mv-fullscreen-queue-item__image"
+                             onerror="this.style.display='none'">
+                        <div class="mv-fullscreen-queue-item__content">
+                            <h4 class="mv-fullscreen-queue-item__name">${esc(track.name)}</h4>
+                            <p class="mv-fullscreen-queue-item__artist">${esc(track.artists.map(a => a.name).join(', '))}</p>
+                        </div>
+                        <div class="mv-fullscreen-queue-item__move-buttons">
+                            ${index > 0 ? `<button class="mv-fullscreen-queue-item__move-btn" onclick="moveQueueItemUp(${index})" title="Move Up">▲</button>` : ''}
+                            ${index < state.queue.length - 1 ? `<button class="mv-fullscreen-queue-item__move-btn" onclick="moveQueueItemDown(${index})" title="Move Down">▼</button>` : ''}
+                        </div>
+                        <div class="mv-fullscreen-queue-item__actions">
+                            <button class="mv-fullscreen-queue-item__action" onclick="removeFromFullscreenQueue(${index})" title="Remove">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M18 6L6 18M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="mv-fullscreen-queue-item__drag-handle" title="Drag to reorder">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M8 6h8M8 12h8M8 18h8"/>
+                            </svg>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // Setup drag and drop functionality
+            setupFullscreenDragAndDrop();
+        }
+
+
+        function removeFromFullscreenQueue(index) {
+            if (index < 0 || index >= state.queue.length) return;
+            
+            // If removing the current track, play the next one
+            if (index === state.currentQueueIndex) {
+                if (state.queue.length > 1) {
+                    state.queue.splice(index, 1);
+                    if (state.currentQueueIndex >= state.queue.length) {
+                        state.currentQueueIndex = state.queue.length - 1;
+                    }
+                    // Play the track at the new current index
+                    if (state.currentQueueIndex >= 0) {
+                        playTrackByIndex(state.currentQueueIndex);
+                    }
+                } else {
+                    // Last track in queue. Reset the queue only - calling
+                    // clearQueue() here also wiped state.originalPlaylistOrder,
+                    // which hid the shuffle button and made "New order" and
+                    // un-shuffling impossible even though the playlist was still
+                    // loaded on screen.
+                    state.queue = [];
+                    state.currentQueueIndex = -1;
+                    stopPlayback();
+                }
+            } else {
+                // Removing a different track
+                state.queue.splice(index, 1);
+                if (index < state.currentQueueIndex) {
+                    state.currentQueueIndex--;
+                }
+            }
+            
+            updateFullscreenQueueDisplay();
+            updateQueueDisplay();
+        }
+
+        function moveQueueItemUp(index) {
+            if (index <= 0) return;
+            
+            // Swap with previous item
+            const item = state.queue[index];
+            state.queue[index] = state.queue[index - 1];
+            state.queue[index - 1] = item;
+            
+            // Update current queue index if needed
+            if (index === state.currentQueueIndex) {
+                state.currentQueueIndex = index - 1;
+            } else if (index - 1 === state.currentQueueIndex) {
+                state.currentQueueIndex = index;
+            }
+            
+            updateFullscreenQueueDisplay();
+            updateQueueDisplay();
+        }
+
+        function moveQueueItemDown(index) {
+            if (index >= state.queue.length - 1) return;
+            
+            // Swap with next item
+            const item = state.queue[index];
+            state.queue[index] = state.queue[index + 1];
+            state.queue[index + 1] = item;
+            
+            // Update current queue index if needed
+            if (index === state.currentQueueIndex) {
+                state.currentQueueIndex = index + 1;
+            } else if (index + 1 === state.currentQueueIndex) {
+                state.currentQueueIndex = index;
+            }
+            
+            updateFullscreenQueueDisplay();
+            updateQueueDisplay();
+        }
+
+        function setupFullscreenDragAndDrop() {
+            const queueItems = document.querySelectorAll('#fullscreenQueueList .mv-fullscreen-queue-item');
+            let draggedElement = null;
+            let draggedIndex = null;
+
+            queueItems.forEach((item, index) => {
+                item.addEventListener('dragstart', (e) => {
+                    draggedElement = item;
+                    draggedIndex = parseInt(item.dataset.index);
+                    item.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', ''); // Required for Firefox
+                });
+
+                item.addEventListener('dragend', (e) => {
+                    item.classList.remove('dragging');
+                    // Remove all drag-over classes
+                    document.querySelectorAll('.mv-fullscreen-queue-item.drag-over').forEach(el => {
+                        el.classList.remove('drag-over');
+                    });
+                    draggedElement = null;
+                    draggedIndex = null;
+                });
+
+                item.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                });
+
+                item.addEventListener('dragenter', (e) => {
+                    e.preventDefault();
+                    if (item !== draggedElement) {
+                        item.classList.add('drag-over');
+                    }
+                });
+
+                item.addEventListener('dragleave', (e) => {
+                    if (item !== draggedElement) {
+                        item.classList.remove('drag-over');
+                    }
+                });
+
+                item.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (item !== draggedElement) {
+                        const dropIndex = parseInt(item.dataset.index);
+                        
+                        // Remove the dragged item from its original position
+                        const draggedItem = state.queue.splice(draggedIndex, 1)[0];
+                        
+                        // Adjust drop index if we removed an item before it
+                        const adjustedDropIndex = draggedIndex < dropIndex ? dropIndex - 1 : dropIndex;
+                        
+                        // Insert the item at the new position
+                        state.queue.splice(adjustedDropIndex, 0, draggedItem);
+                        
+                        // Update current queue index if needed
+                        if (draggedIndex === state.currentQueueIndex) {
+                            state.currentQueueIndex = adjustedDropIndex;
+                        } else if (draggedIndex < state.currentQueueIndex && adjustedDropIndex >= state.currentQueueIndex) {
+                            state.currentQueueIndex--;
+                        } else if (draggedIndex > state.currentQueueIndex && adjustedDropIndex <= state.currentQueueIndex) {
+                            state.currentQueueIndex++;
+                        }
+                        
+                        // Update displays
+                        updateFullscreenQueueDisplay();
+                        updateQueueDisplay();
+                        
+                        // Remove drag-over class
+                        item.classList.remove('drag-over');
+                    }
+                });
+            });
+        }
+
+        // Setup drag and drop for modal queue
+        function setupModalDragAndDrop() {
+            const queueItems = document.querySelectorAll('#modalQueueList .mv-queue-item');
+            
+            queueItems.forEach(item => {
+                const dragHandle = item.querySelector('.mv-queue-item__drag-handle');
+                
+                dragHandle.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    startModalDrag(item, e);
+                });
+                
+                dragHandle.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    startModalDrag(item, e.touches[0]);
+                });
+            });
+        }
+
+        // Start modal drag operation
+        function startModalDrag(item, event) {
+            const originalIndex = parseInt(item.dataset.index);
+            let draggedItem = item;
+            
+            draggedItem.classList.add('dragging');
+            
+            const handleMouseMove = (e) => {
+                e.preventDefault();
+                const clientY = e.clientY || e.touches[0].clientY;
+                updateModalDragPosition(draggedItem, clientY);
+            };
+            
+            const handleMouseUp = (e) => {
+                e.preventDefault();
+                endModalDrag(draggedItem, originalIndex);
+                
+                document.removeEventListener('mousemove', handleMouseMove);
+                document.removeEventListener('mouseup', handleMouseUp);
+                document.removeEventListener('touchmove', handleMouseMove);
+                document.removeEventListener('touchend', handleMouseUp);
+            };
+            
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+            document.addEventListener('touchmove', handleMouseMove);
+            document.addEventListener('touchend', handleMouseUp);
+        }
+
+        // Update modal drag position
+        function updateModalDragPosition(draggedItem, clientY) {
+            const modalQueueList = document.getElementById('modalQueueList');
+            const items = Array.from(modalQueueList.children);
+            
+            // Remove drag-over class from all items
+            items.forEach(item => item.classList.remove('drag-over'));
+            
+            // Find the item under the cursor
+            const rect = modalQueueList.getBoundingClientRect();
+            const relativeY = clientY - rect.top;
+            
+            let targetIndex = 0;
+            for (let i = 0; i < items.length; i++) {
+                const itemRect = items[i].getBoundingClientRect();
+                const itemTop = itemRect.top - rect.top;
+                const itemBottom = itemTop + itemRect.height;
+                
+                if (relativeY >= itemTop && relativeY <= itemBottom) {
+                    targetIndex = i;
+                    items[i].classList.add('drag-over');
+                    break;
+                }
+            }
+        }
+
+        // End modal drag operation
+        function endModalDrag(draggedItem, originalIndex) {
+            draggedItem.classList.remove('dragging');
+            
+            const modalQueueList = document.getElementById('modalQueueList');
+            const items = Array.from(modalQueueList.children);
+            
+            // Find the target position
+            const dragOverItem = modalQueueList.querySelector('.drag-over');
+            if (dragOverItem) {
+                const targetIndex = parseInt(dragOverItem.dataset.index);
+                dragOverItem.classList.remove('drag-over');
+                
+                // Reorder the queue
+                if (originalIndex !== targetIndex) {
+                    const [movedItem] = state.queue.splice(originalIndex, 1);
+                    state.queue.splice(targetIndex, 0, movedItem);
+                    
+                    const [movedOriginalItem] = state.originalPlaylistOrder.splice(originalIndex, 1);
+                    state.originalPlaylistOrder.splice(targetIndex, 0, movedOriginalItem);
+                    
+                    // Update current index if needed
+                    if (state.currentQueueIndex === originalIndex) {
+                        state.currentQueueIndex = targetIndex;
+                    } else if (state.currentQueueIndex > originalIndex && state.currentQueueIndex <= targetIndex) {
+                        state.currentQueueIndex--;
+                    } else if (state.currentQueueIndex < originalIndex && state.currentQueueIndex >= targetIndex) {
+                        state.currentQueueIndex++;
+                    }
+                    
+                    updateQueueDisplay();
+                    updateModalQueueDisplay();
+                }
+            }
+        }
+
+        // Toggle shuffle functionality (old version - removed to avoid conflicts)
+
+        // Generate queue based on shuffle state
+        function generateQueue() {
+            if (state.originalPlaylistOrder.length === 0) return;
+            
+            // For now, include all tracks in queue - availability will be checked on-demand
+            if (state.isShuffled) {
+                state.queue = shuffleArray(state.originalPlaylistOrder);
+            } else {
+                // Use original order
+                state.queue = [...state.originalPlaylistOrder];
+            }
+            
+            state.currentQueueIndex = -1;
+            updateQueueDisplay();
+        }
+
+        /**
+         * Find the next queue entry that actually has a local video.
+         *
+         * Resolves the remaining tracks in a single bulk request instead of one
+         * round trip per track - skipping across a run of 50 unavailable tracks
+         * used to mean 50 sequential requests and seconds of dead air.
+         *
+         * @returns {Promise<number>} the queue index to play, or -1 if none.
+         */
+        async function skipToNextAvailable() {
+            if (state.queue.length === 0) return -1;
+
+            // With repeat off, the queue ends at the end. Wrapping unconditionally
+            // meant an unavailable track near the end silently restarted the
+            // playlist from the top and playback never finished.
+            const canWrap = state.repeatMode === 'all';
+            const start = state.currentQueueIndex + 1;
+
+            const candidates = [];
+            for (let step = 0; step < state.queue.length; step++) {
+                const index = start + step;
+                if (index >= state.queue.length && !canWrap) break;
+                candidates.push(index % state.queue.length);
+            }
+            if (!candidates.length) return -1;
+
+            try {
+                const results = await fetchAvailability(candidates.map(index => {
+                    const track = state.queue[index].track;
+                    return {
+                        trackId: track.id,
+                        trackName: track.name,
+                        artistName: track.artists.map(a => a.name).join(', '),
+                    };
+                }));
+
+                const hit = results.findIndex(r => r && r.available);
+                if (hit >= 0) {
+                    state.currentQueueIndex = candidates[hit];
+                    return state.currentQueueIndex;
+                }
+            } catch (error) {
+                console.error('Error checking availability during skip:', error);
+            }
+
+            return -1;
+        }
+
+        // Update queue display
+        function updateQueueDisplay() {
+            const queueList = document.getElementById('queueList');
+            if (!queueList) return;
+
+            renderQueueCount();
+
+            if (state.queue.length === 0 || state.currentQueueIndex < 0) {
+                // Two distinct empty states: no queue at all, vs. a queue that
+                // exists but has not started. The header count shows the latter.
+                const hasQueue = state.queue.length > 0;
+                queueList.innerHTML = hasQueue
+                    ? `
+                    <div class="mv-queue-empty">
+                        <p>Nothing playing yet</p>
+                        <p>Pick a track to start this queue.</p>
+                    </div>
+                `
+                    : `
+                    <div class="mv-queue-empty">
+                        <p>Nothing queued yet</p>
+                        <p>Pick a playlist to build a queue.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            queueList.innerHTML = '';
+            setupQueueListDelegation(queueList, false);
+
+            const queueFragment = document.createDocumentFragment();
+
+            // Show current song and upcoming songs
+            for (let i = state.currentQueueIndex; i < state.queue.length; i++) {
+                const item = state.queue[i];
+                const track = item.track;
+                const queueItem = document.createElement('div');
+                queueItem.className = 'mv-queue-item';
+                queueItem.dataset.index = i;
+
+                if (i === state.currentQueueIndex) {
+                    queueItem.classList.add('active');
+                }
+
+                queueItem.innerHTML = `
+                    <svg class="mv-queue-item__drag-handle" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/>
+                        <circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/>
+                        <circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/>
+                    </svg>
+                    <img src="${esc(track.album?.images?.[0]?.url || FALLBACK_ART)}"
+                         alt=""
+                         class="mv-queue-item__image">
+                    <div class="mv-queue-item__info">
+                        <div class="mv-queue-item__name">${esc(track.name)}</div>
+                        <div class="mv-queue-item__artist">${esc(track.artists.map(a => a.name).join(', '))}</div>
+                    </div>
+                    <span class="mv-queue-item__duration">${track.duration_ms ? formatTime(track.duration_ms / 1000) : ''}</span>
+                    <div class="mv-queue-item__actions">
+                        <button class="mv-icon-btn mv-icon-btn--sm mv-queue-item__action mv-queue-item__action--play" title="Play now" aria-label="Play now">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        </button>
+                        <button class="mv-icon-btn mv-icon-btn--sm mv-queue-item__action mv-queue-item__action--delete" title="Remove from queue" aria-label="Remove from queue">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                `;
+
+                queueFragment.appendChild(queueItem);
+            }
+
+            queueList.appendChild(queueFragment);
+
+            // Setup drag and drop
+            setupDragAndDrop();
+        }
+
+        // Remove track from queue
+        function removeFromQueue(index) {
+            if (index < 0 || index >= state.queue.length) return;
+
+            const wasCurrent = index === state.currentQueueIndex;
+
+            // Only mutate the queue. originalPlaylistOrder is an immutable snapshot of the
+            // playlist (used to restore order when un-shuffling); splicing it by the queue
+            // index removed the wrong track once the queue had been shuffled/reordered.
+            state.queue.splice(index, 1);
+
+            if (wasCurrent) {
+                if (state.queue.length === 0) {
+                    state.currentQueueIndex = -1;
+                    clearVideoState();
+                    updateSongInfo(null);
+                } else {
+                    // Play whatever track now occupies this slot (or the new last track)
+                    if (state.currentQueueIndex >= state.queue.length) {
+                        state.currentQueueIndex = state.queue.length - 1;
+                    }
+                    playTrackByIndex(state.currentQueueIndex);
+                }
+            } else if (index < state.currentQueueIndex) {
+                state.currentQueueIndex--;
+            }
+
+            updateQueueDisplay();
+            updateModalQueueDisplay();
+        }
+
+        // Clear entire queue
+        // Stop playback and repaint the queue views, leaving the loaded playlist
+        // (state.originalPlaylistOrder) intact.
+        function stopPlayback() {
+            clearVideoState();
+            updateSongInfo(null);
+            updateQueueDisplay();
+            updateModalQueueDisplay();
+        }
+
+        // Drop the queue AND the loaded playlist snapshot.
+        function clearQueue() {
+            state.queue = [];
+            state.originalPlaylistOrder = [];
+            state.currentQueueIndex = -1;
+            stopPlayback();
+        }
+
+        // Setup drag and drop for queue reordering
+        function setupDragAndDrop() {
+            // Scope to the inline panel. The modal queue uses the same
+            // .mv-queue-item class but is not re-rendered by updateQueueDisplay,
+            // so an unscoped query re-bound its rows on every track change -
+            // handlers accumulated without bound, and dragging a modal row
+            // reordered against the inline list's geometry.
+            const queueItems = document.querySelectorAll('#queueList .mv-queue-item');
+
+            queueItems.forEach(item => {
+                const dragHandle = item.querySelector('.mv-queue-item__drag-handle');
+                if (!dragHandle) return;
+
+                dragHandle.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    startDrag(item, e);
+                });
+                
+                dragHandle.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    startDrag(item, e.touches[0]);
+                });
+            });
+        }
+
+        // Start drag operation
+        function startDrag(item, event) {
+            const originalIndex = parseInt(item.dataset.index);
+            let draggedItem = item;
+            
+            draggedItem.classList.add('dragging');
+            
+            const handleMouseMove = (e) => {
+                e.preventDefault();
+                const clientY = e.clientY || e.touches[0].clientY;
+                updateDragPosition(draggedItem, clientY);
+            };
+            
+            const handleMouseUp = (e) => {
+                e.preventDefault();
+                endDrag(draggedItem, originalIndex);
+                
+                document.removeEventListener('mousemove', handleMouseMove);
+                document.removeEventListener('mouseup', handleMouseUp);
+                document.removeEventListener('touchmove', handleMouseMove);
+                document.removeEventListener('touchend', handleMouseUp);
+            };
+            
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+            document.addEventListener('touchmove', handleMouseMove);
+            document.addEventListener('touchend', handleMouseUp);
+        }
+
+        // Update drag position
+        function updateDragPosition(draggedItem, clientY) {
+            const queueList = document.getElementById('queueList');
+            const items = Array.from(queueList.children);
+            
+            // Remove drag-over class from all items
+            items.forEach(item => item.classList.remove('drag-over'));
+            
+            // Find the item under the cursor
+            const rect = queueList.getBoundingClientRect();
+            const relativeY = clientY - rect.top;
+            
+            let targetIndex = 0;
+            for (let i = 0; i < items.length; i++) {
+                const itemRect = items[i].getBoundingClientRect();
+                const itemTop = itemRect.top - rect.top;
+                const itemBottom = itemTop + itemRect.height;
+                
+                if (relativeY >= itemTop && relativeY <= itemBottom) {
+                    targetIndex = i;
+                    items[i].classList.add('drag-over');
+                    break;
+                }
+            }
+        }
+
+        // End drag operation
+        function endDrag(draggedItem, originalIndex) {
+            draggedItem.classList.remove('dragging');
+            
+            const queueList = document.getElementById('queueList');
+            const items = Array.from(queueList.children);
+            
+            // Find the target position
+            const dragOverItem = queueList.querySelector('.drag-over');
+            if (dragOverItem) {
+                const targetIndex = parseInt(dragOverItem.dataset.index);
+                dragOverItem.classList.remove('drag-over');
+                
+                // Reorder the queue
+                if (originalIndex !== targetIndex) {
+                    const [movedItem] = state.queue.splice(originalIndex, 1);
+                    state.queue.splice(targetIndex, 0, movedItem);
+                    
+                    const [movedOriginalItem] = state.originalPlaylistOrder.splice(originalIndex, 1);
+                    state.originalPlaylistOrder.splice(targetIndex, 0, movedOriginalItem);
+                    
+                    // Update current index if needed
+                    if (state.currentQueueIndex === originalIndex) {
+                        state.currentQueueIndex = targetIndex;
+                    } else if (state.currentQueueIndex > originalIndex && state.currentQueueIndex <= targetIndex) {
+                        state.currentQueueIndex--;
+                    } else if (state.currentQueueIndex < originalIndex && state.currentQueueIndex >= targetIndex) {
+                        state.currentQueueIndex++;
+                    }
+                    
+                    updateQueueDisplay();
+                    updateModalQueueDisplay();
+                }
+            }
+        }
+
+        // Function to show player page
+
+
+        // Function to setup track search
+        function setupTrackSearch() {
+            const searchInput = document.getElementById('trackSearch');
+            if (!searchInput) return;
+            
+            // Debounced: the filter used to run a fresh querySelectorAll plus two
+            // textContent reads per row on every keystroke.
+            let searchTimer = 0;
+
+            const applyFilter = (searchTerm) => {
+                const trackItems = document.querySelectorAll('.mv-track-item');
+
+                // If search is empty, show all tracks
+                if (searchTerm === '') {
+                    trackItems.forEach(item => {
+                        item.style.display = 'flex';
+                    });
+                    return;
+                }
+
+                // Filter tracks against the haystack cached at render time
+                trackItems.forEach(item => {
+                    const haystack = item.dataset.searchText || '';
+                    item.style.display = haystack.includes(searchTerm) ? 'flex' : 'none';
+                });
+            };
+
+            searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => applyFilter(searchTerm), 120);
+            });
+        }
+
+        // Paint one row's availability. Visibility is driven entirely by these
+        // classes; see styles.css §11.
+        function setTrackAvailabilityState(trackItem, name, title) {
+            const marker = trackItem.querySelector('.mv-track-item__marker');
+            trackItem.classList.remove('is-checking', 'is-available', 'is-missing', 'is-error');
+            trackItem.classList.add(name);
+            trackItem.classList.toggle('mv-track-item--available', name === 'is-available');
+            if (marker) marker.title = title;
+        }
+
+        /**
+         * Resolve availability for every visible track in ONE request.
+         *
+         * This used to fire one request per track in batches of five with a
+         * hardcoded 100ms pause between batches, each of which spawned a Python
+         * process server-side. A 200-track playlist cost 40 round trips, ~4
+         * seconds of pure sleep, and up to 200 interpreter starts. The server
+         * now answers the whole playlist from memory.
+         */
+        async function checkAllTracksAvailability() {
+            const trackItems = Array.from(document.querySelectorAll('#playlistTracks .mv-track-item'));
+            if (!trackItems.length) return;
+
+            // Tag this sweep. Switching playlists mid-scan used to let the old
+            // sweep keep incrementing the shared tally, producing counts like
+            // "212 of 180 playable" that never settled.
+            const generation = ++state.availabilityGeneration;
+            const isStale = () => generation !== state.availabilityGeneration;
+
+            const pending = trackItems.filter(item => !item.dataset.availabilityChecked);
+            pending.forEach(item => {
+                item.dataset.availabilityChecked = 'true';
+                setTrackAvailabilityState(item, 'is-checking', 'Checking availability');
+            });
+            if (!pending.length) return;
+
+            try {
+                const results = await fetchAvailability(pending.map(item => ({
+                    trackId: item.dataset.trackId,
+                    trackName: item.dataset.trackName,
+                    artistName: item.dataset.artistName,
+                })));
+
+                if (isStale()) return;
+
+                pending.forEach((item, i) => {
+                    const result = results[i] || { available: false };
+                    setTrackAvailabilityState(
+                        item,
+                        result.available ? 'is-available' : 'is-missing',
+                        result.available ? 'Video available' : 'No local video'
+                    );
+                });
+                tallyAvailability(results.filter(r => r && r.available).length, results.length);
+            } catch (error) {
+                console.error('Error checking availability:', error);
+                if (isStale()) return;
+                pending.forEach(item => {
+                    // Let a failed sweep be retried rather than sticking as an error.
+                    delete item.dataset.availabilityChecked;
+                    setTrackAvailabilityState(item, 'is-error', 'Could not check availability');
+                });
+            }
+        }
+
+        // Re-check a single row on demand, e.g. right after a download.
+        async function checkAndUpdateTrackAvailability(trackItem) {
+            const { trackName, artistName, trackId } = trackItem.dataset;
+
+            trackItem.dataset.availabilityChecked = 'true';
+            setTrackAvailabilityState(trackItem, 'is-checking', 'Checking availability');
+
+            try {
+                const videoCheck = await checkVideoAvailability(trackName, artistName, trackId);
+                setTrackAvailabilityState(
+                    trackItem,
+                    videoCheck.available ? 'is-available' : 'is-missing',
+                    videoCheck.available ? 'Video available' : 'No local video'
+                );
+            } catch (error) {
+                console.error('Error checking availability:', error);
+                setTrackAvailabilityState(trackItem, 'is-error', 'Could not check availability');
+            }
+        }
+
+        // Running count behind the "142 of 180 playable" line in the header.
+        function tallyAvailability(playable, checked) {
+            state.availability.checked += checked;
+            state.availability.playable += playable;
+            renderAvailabilityCount();
+        }
+
+        // Called once per resolved track during an availability sweep, so the
+        // header writes are coalesced into one paint per frame.
+        let availabilityCountFrame = 0;
+
+        function renderAvailabilityCount() {
+            if (availabilityCountFrame) return;
+            availabilityCountFrame = requestAnimationFrame(() => {
+                availabilityCountFrame = 0;
+                paintAvailabilityCount();
+            });
+        }
+
+        function paintAvailabilityCount() {
+            const el = document.getElementById('playlistAvailability');
+            if (!el) return;
+
+            const { checked, playable, total } = state.availability;
+            if (!total) { el.textContent = ''; return; }
+
+            if (checked < total) {
+                el.innerHTML = `${playable} of ${total} playable <span class="mv-tracks-sidebar__count-missing">&middot; checking ${total - checked}</span>`;
+                return;
+            }
+
+            const missing = total - playable;
+            el.innerHTML = missing
+                ? `${playable} of ${total} playable <span class="mv-tracks-sidebar__count-missing">&middot; ${missing} missing</span>`
+                : `All ${total} playable`;
+        }
+
+        // YouTube Modal Functions
+        function showYouTubeModal(trackName, artistName, action, trackId) {
+            const modal = document.getElementById('youtubeModal');
+            const title = document.getElementById('youtubeModalTitle');
+            const subtitle = document.getElementById('youtubeModalSubtitle');
+            const confirmBtn = document.getElementById('youtubeModalConfirm');
+            const confirmText = document.getElementById('youtubeModalConfirmText');
+            const urlInput = document.getElementById('youtubeUrlInput');
+
+            if (action === 'replace') {
+                title.textContent = 'Replace video';
+                confirmText.textContent = 'Replace';
+                confirmBtn.dataset.action = 'replace';
+            } else {
+                title.textContent = 'Download video';
+                confirmText.textContent = 'Download';
+                confirmBtn.dataset.action = 'download';
+            }
+
+            // Track identity now reads as one meta line under the title.
+            if (subtitle) subtitle.textContent = [trackName, artistName].filter(Boolean).join(' · ');
+
+            confirmBtn.dataset.trackName = trackName;
+            confirmBtn.dataset.artistName = artistName;
+            confirmBtn.dataset.trackId = trackId || '';
+
+            urlInput.value = '';
+            clearUrlError();
+            setModalSubmitting(false);
+
+            modal.classList.add('show');
+            urlInput.focus();
+        }
+
+        function hideYouTubeModal() {
+            const modal = document.getElementById('youtubeModal');
+            modal.classList.remove('show');
+            setModalSubmitting(false);
+        }
+
+        /* The server reports no download progress, so the submitting state is
+           an indeterminate spinner rather than the byte counter in the mockup. */
+        function setModalSubmitting(isSubmitting) {
+            const confirmBtn = document.getElementById('youtubeModalConfirm');
+            const spinner = document.getElementById('youtubeModalSpinner');
+            const status = document.getElementById('youtubeModalStatus');
+            const statusText = document.getElementById('youtubeModalStatusText');
+            const confirmText = document.getElementById('youtubeModalConfirmText');
+            const cancelBtn = document.getElementById('youtubeModalCancel');
+            const urlInput = document.getElementById('youtubeUrlInput');
+            if (!confirmBtn) return;
+
+            confirmBtn.classList.toggle('is-loading', isSubmitting);
+            confirmBtn.disabled = isSubmitting;
+            if (cancelBtn) cancelBtn.disabled = isSubmitting;
+            if (urlInput) urlInput.disabled = isSubmitting;
+            if (spinner) spinner.style.display = isSubmitting ? '' : 'none';
+            if (status) status.classList.toggle('show', isSubmitting);
+
+            if (isSubmitting) {
+                clearUrlError();
+                const verb = confirmBtn.dataset.action === 'replace' ? 'Replacing' : 'Downloading';
+                if (confirmText) confirmText.textContent = verb + '…';
+                if (statusText) statusText.textContent = 'Fetching video from YouTube…';
+            } else if (confirmText) {
+                confirmText.textContent = confirmBtn.dataset.action === 'replace' ? 'Replace' : 'Download';
+            }
+        }
+
+        function validateYouTubeUrl(url) {
+            const patterns = [
+                /^https?:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+/,
+                /^https?:\/\/(www\.)?youtube\.com\/embed\/[\w-]+/,
+                /^https?:\/\/(www\.)?youtube\.com\/v\/[\w-]+/
+            ];
+            
+            return patterns.some(pattern => pattern.test(url));
+        }
+
+        async function downloadYouTubeVideo(trackName, artistName, youtubeUrl, action, trackId) {
+            setModalSubmitting(true);
+            
+            try {
+                const endpoint = action === 'download' ? '/api/download-youtube' : '/api/replace-youtube';
+                
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        trackName: trackName,
+                        artistName: artistName,
+                        youtubeUrl: youtubeUrl,
+                        trackId: trackId
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
+                    // Hide modal
+                    hideYouTubeModal();
+
+                    // Re-check and refresh just this track's row. Re-running the normal
+                    // availability check keeps the UI (classes, status text, buttons) in one
+                    // code path instead of hand-patching the DOM in two places.
+                    // The cached answer for this track is now wrong.
+                    invalidateAvailability(trackId);
+
+                    const trackItem = trackId
+                        ? document.querySelector(`.mv-track-item[data-track-id="${trackId}"]`)
+                        : null;
+                    if (trackItem) {
+                        delete trackItem.dataset.availabilityChecked;
+                        await checkAndUpdateTrackAvailability(trackItem);
+                    }
+
+                    // Show success message
+                    showToast(`${action === 'download' ? 'Download' : 'Replace'} complete \u2014 ${trackName}`);
+                } else {
+                    // The server already returns an accurate, actionable message for
+                    // age-restricted videos (export youtube_cookies.txt), so just show it.
+                    const errorMessage = result.error || 'Failed to process video';
+                    showToast(errorMessage, 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Could not reach the server', 'error');
+            } finally {
+                setModalSubmitting(false);
+            }
+        }
+
+        // Modal event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            const modal = document.getElementById('youtubeModal');
+            const overlay = document.getElementById('youtubeModalOverlay');
+            const closeBtn = document.getElementById('youtubeModalClose');
+            const cancelBtn = document.getElementById('youtubeModalCancel');
+            const confirmBtn = document.getElementById('youtubeModalConfirm');
+            const urlInput = document.getElementById('youtubeUrlInput');
+            
+            // Close modal events
+            overlay.addEventListener('click', hideYouTubeModal);
+            closeBtn.addEventListener('click', hideYouTubeModal);
+            cancelBtn.addEventListener('click', hideYouTubeModal);
+            
+            // Confirm button
+            confirmBtn.addEventListener('click', async () => {
+                const url = urlInput.value.trim();
+                const trackName = confirmBtn.dataset.trackName;
+                const artistName = confirmBtn.dataset.artistName;
+                const action = confirmBtn.dataset.action;
+                const trackId = confirmBtn.dataset.trackId;
+
+                if (!url) {
+                    showUrlError('Enter a YouTube URL');
+                    return;
+                }
+
+                if (!validateYouTubeUrl(url)) {
+                    showUrlError('Enter a valid YouTube URL');
+                    return;
+                }
+
+                clearUrlError();
+
+                await downloadYouTubeVideo(trackName, artistName, url, action, trackId);
+            });
+            
+            // Handle Enter key in URL input
+            urlInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    confirmBtn.click();
+                }
+            });
+        });
+
+        /* ==================================================================
+           Redesign behaviour
+           Controls introduced by the Claude Design pass: volume, repeat,
+           right-rail collapse, track density, and the header counts.
+           ================================================================== */
+
+        const LS = {
+            volume: 'st_volume',
+            muted: 'st_muted',
+            repeat: 'st_repeat',
+            rail: 'st_rail_collapsed',
+            density: 'st_density'
+        };
+
+        function readStored(key, fallback) {
+            try {
+                const v = localStorage.getItem(key);
+                return v === null ? fallback : v;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function writeStored(key, value) {
+            try { localStorage.setItem(key, value); } catch (e) { /* private mode */ }
+        }
+
+        /* ---- Volume ---------------------------------------------------- */
+
+        function initVolume() {
+            const video = document.getElementById('mainVideo');
+            const wrap = document.getElementById('videoVolume');
+            const slider = document.getElementById('videoVolumeSlider');
+            const fill = document.getElementById('videoVolumeFill');
+            const thumb = document.getElementById('videoVolumeThumb');
+            const btn = document.getElementById('videoVolumeBtn');
+            if (!video || !slider || !fill || !btn) return;
+
+            let level = parseFloat(readStored(LS.volume, '1'));
+            if (!isFinite(level) || level < 0 || level > 1) level = 1;
+            let muted = readStored(LS.muted, 'false') === 'true';
+
+            function paint() {
+                const shown = muted ? 0 : level;
+                const pct = Math.round(shown * 100);
+                fill.style.width = pct + '%';
+                if (thumb) thumb.style.left = pct + '%';
+                slider.setAttribute('aria-valuenow', String(pct));
+                wrap.classList.toggle('is-muted', muted || level === 0);
+
+                // Swap the speaker glyph between waves and a cross.
+                const waves = btn.querySelectorAll('.mv-video-volume__wave');
+                const cross = btn.querySelectorAll('.mv-video-volume__x');
+                const off = muted || level === 0;
+                waves.forEach(w => { w.style.display = off ? 'none' : ''; });
+                cross.forEach(c => { c.style.display = off ? '' : 'none'; });
+                btn.title = off ? 'Unmute' : 'Mute';
+                btn.setAttribute('aria-label', btn.title);
+            }
+
+            function apply() {
+                video.volume = level;
+                video.muted = muted;
+                writeStored(LS.volume, String(level));
+                writeStored(LS.muted, String(muted));
+                paint();
+            }
+
+            function setFromEvent(e) {
+                const rect = slider.getBoundingClientRect();
+                const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+                level = Math.min(1, Math.max(0, x / rect.width));
+                if (level > 0) muted = false;
+                apply();
+            }
+
+            let dragging = false;
+            slider.addEventListener('mousedown', e => {
+                dragging = true;
+                slider.classList.add('is-dragging');
+                setFromEvent(e);
+                e.preventDefault();
+            });
+            document.addEventListener('mousemove', e => { if (dragging) setFromEvent(e); });
+            document.addEventListener('mouseup', () => {
+                dragging = false;
+                slider.classList.remove('is-dragging');
+            });
+
+            slider.addEventListener('keydown', e => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                    level = Math.min(1, level + 0.05); muted = false; apply(); e.preventDefault();
+                } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                    level = Math.max(0, level - 0.05); apply(); e.preventDefault();
+                }
+            });
+
+            btn.addEventListener('click', () => {
+                muted = !muted;
+                if (!muted && level === 0) level = 0.5;
+                apply();
+            });
+
+            // Re-apply on every source change; a fresh <video> src resets volume.
+            video.addEventListener('loadedmetadata', () => {
+                video.volume = level;
+                video.muted = muted;
+            });
+
+            apply();
+        }
+
+        /* ---- Repeat ---------------------------------------------------- */
+
+        const REPEAT_ORDER = ['off', 'all', 'one'];
+        const REPEAT_LABEL = { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' };
+
+        function paintRepeat() {
+            const btn = document.getElementById('videoRepeatBtn');
+            if (!btn) return;
+            btn.classList.toggle('active', state.repeatMode !== 'off');
+            btn.classList.toggle('repeat-one', state.repeatMode === 'one');
+            btn.title = REPEAT_LABEL[state.repeatMode];
+            btn.setAttribute('aria-label', btn.title);
+        }
+
+        function initRepeat() {
+            const btn = document.getElementById('videoRepeatBtn');
+            if (!btn) return;
+
+            const stored = readStored(LS.repeat, 'off');
+            state.repeatMode = REPEAT_ORDER.includes(stored) ? stored : 'off';
+            paintRepeat();
+
+            btn.addEventListener('click', () => {
+                const next = REPEAT_ORDER[(REPEAT_ORDER.indexOf(state.repeatMode) + 1) % REPEAT_ORDER.length];
+                state.repeatMode = next;
+                writeStored(LS.repeat, next);
+                paintRepeat();
+                showToast(REPEAT_LABEL[next]);
+            });
+        }
+
+        /* ---- Right rail collapse --------------------------------------- */
+
+        function setRailCollapsed(collapsed, persist) {
+            const container = document.getElementById('appContainer');
+            const collapseBtn = document.getElementById('railCollapseBtn');
+            if (!container) return;
+            container.classList.toggle('rail-collapsed', collapsed);
+            if (collapseBtn) collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+            if (persist !== false) writeStored(LS.rail, String(collapsed));
+        }
+
+        // On the welcome screen there is no track list to show, so the rail
+        // starts collapsed without overwriting the stored preference. Selecting
+        // a playlist restores whatever the user last chose.
+        function applyRailPreference() {
+            setRailCollapsed(readStored(LS.rail, 'false') === 'true', false);
+        }
+
+        function initRail() {
+            const collapseBtn = document.getElementById('railCollapseBtn');
+            const expandBtn = document.getElementById('railExpandBtn');
+            if (collapseBtn) collapseBtn.addEventListener('click', () => setRailCollapsed(true));
+            if (expandBtn) expandBtn.addEventListener('click', () => setRailCollapsed(false));
+            setRailCollapsed(true, false);
+        }
+
+        /* ---- Track density --------------------------------------------- */
+
+        function setDensity(mode) {
+            const list = document.getElementById('playlistTracks');
+            const btn = document.getElementById('densityToggleBtn');
+            if (!list) return;
+            const compact = mode !== 'comfortable';
+            list.classList.toggle('mv-tracks-list--compact', compact);
+            list.classList.toggle('mv-tracks-list--comfortable', !compact);
+            if (btn) {
+                btn.title = compact ? 'Switch to comfortable density' : 'Switch to compact density';
+                btn.setAttribute('aria-label', btn.title);
+            }
+            writeStored(LS.density, compact ? 'compact' : 'comfortable');
+        }
+
+        function initDensity() {
+            const btn = document.getElementById('densityToggleBtn');
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    const list = document.getElementById('playlistTracks');
+                    const isCompact = list && list.classList.contains('mv-tracks-list--compact');
+                    setDensity(isCompact ? 'comfortable' : 'compact');
+                });
+            }
+            setDensity(readStored(LS.density, 'compact'));
+        }
+
+        /* ---- Welcome screen -------------------------------------------- */
+
+        // Split out so fetchUserProfile can re-render the heading once the
+        // profile actually arrives.
+        function renderWelcomeTitle() {
+            const title = document.getElementById('welcomeTitle');
+            if (!title) return;
+            const name = state.userProfile?.display_name;
+            title.textContent = name ? `Welcome back, ${name}` : 'Welcome back';
+        }
+
+        async function initWelcome() {
+            renderWelcomeTitle();
+
+            const stat = document.getElementById('welcomeStat');
+            if (!stat) return;
+            try {
+                const res = await fetch('/api/library/stats');
+                const data = await res.json();
+                stat.textContent = typeof data.count === 'number'
+                    ? `${data.count.toLocaleString()} videos in your library`
+                    : '';
+            } catch (e) {
+                stat.textContent = '';
+            }
+        }
+
+        /* ---- Header counts --------------------------------------------- */
+
+        function renderPlaylistCount() {
+            const el = document.getElementById('playlistCount');
+            if (el) el.textContent = state.playlists.length ? String(state.playlists.length) : '';
+        }
+
+        function renderQueueCount() {
+            const el = document.getElementById('queueTitle');
+            const modalEl = document.getElementById('queueModalTitle');
+            const label = state.queue.length ? `Queue · ${state.queue.length}` : 'Queue';
+            if (el) el.textContent = label;
+            if (modalEl) modalEl.textContent = label;
+        }
+
+        /* ---- Modal URL validation feedback ------------------------------ */
+
+        function showUrlError(message) {
+            const err = document.getElementById('youtubeModalError');
+            const input = document.getElementById('youtubeUrlInput');
+            if (err) { err.textContent = message; err.classList.add('show'); }
+            if (input) { input.classList.add('is-invalid'); input.focus(); }
+        }
+
+        function clearUrlError() {
+            const err = document.getElementById('youtubeModalError');
+            const input = document.getElementById('youtubeUrlInput');
+            if (err) err.classList.remove('show');
+            if (input) input.classList.remove('is-invalid');
+        }
+
+        /* ---- Wiring ----------------------------------------------------- */
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initVolume();
+            initRepeat();
+            initRail();
+            initDensity();
+            initWelcome();
+
+            // Inline queue panel shuffle mirrors the modal and overlay controls.
+            const inlineShuffle = document.getElementById('inlineShuffleBtn');
+            if (inlineShuffle) inlineShuffle.addEventListener('click', toggleShuffle);
+
+            // Now-playing bar actions.
+            const npQueue = document.getElementById('nowPlayingQueueBtn');
+            if (npQueue) npQueue.addEventListener('click', openQueueModal);
+
+            const npReplace = document.getElementById('nowPlayingReplaceBtn');
+            if (npReplace) {
+                npReplace.addEventListener('click', () => {
+                    if (!currentTrack) return;
+                    showYouTubeModal(
+                        currentTrack.name,
+                        currentTrack.artists.map(a => a.name).join(', '),
+                        'replace',
+                        currentTrack.id
+                    );
+                });
+            }
+
+            // Queue row play buttons, for both the inline panel and the modal.
+            document.addEventListener('click', e => {
+                const playBtn = e.target.closest('.mv-queue-item__action--play');
+                if (!playBtn) return;
+                const row = playBtn.closest('.mv-queue-item');
+                if (!row) return;
+                // Read the queue index off the row rather than deriving it from
+                // DOM position: the inline panel renders only from the current
+                // track forward, so its first row is state.currentQueueIndex,
+                // not 0.
+                const index = parseInt(row.dataset.index, 10);
+                if (Number.isInteger(index) && index >= 0) {
+                    e.stopPropagation();
+                    playTrackByIndex(index);
+                }
+            });
+
+            // Clear the invalid state as soon as the field is edited.
+            const urlInput = document.getElementById('youtubeUrlInput');
+            if (urlInput) urlInput.addEventListener('input', clearUrlError);
+        });
+
+    </script>
+
+    <!-- Queue Modal -->
+    <div class="mv-queue-modal" id="queueModal">
+        <div class="mv-queue-modal__overlay" id="queueModalOverlay"></div>
+        <div class="mv-queue-modal__content" role="dialog" aria-modal="true" aria-label="Queue">
+            <div class="mv-queue-modal__header">
+                <h2 class="mv-queue-modal__title" id="queueModalTitle">Queue</h2>
+                <div class="mv-queue-modal__controls">
+                    <button class="mv-queue-modal__control" id="modalShuffleBtn" title="Shuffle the queue">Shuffle</button>
+                    <button class="mv-queue-modal__control" id="modalNewShuffleBtn" title="Build a new random queue">New order</button>
+                    <button class="mv-queue-modal__close" id="closeQueueModal" title="Close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="mv-queue-modal__body">
+                <div class="mv-queue-modal__list" id="modalQueueList">
+                    <!-- Queue items will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- YouTube URL Modal -->
+    <div class="mv-modal" id="youtubeModal">
+        <div class="mv-modal__overlay" id="youtubeModalOverlay"></div>
+        <div class="mv-modal__content" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
+            <div class="mv-modal__header">
+                <div>
+                    <h2 class="mv-modal__title" id="youtubeModalTitle">Download video</h2>
+                    <p class="mv-modal__subtitle" id="youtubeModalSubtitle"></p>
+                </div>
+                <button class="mv-modal__close" id="youtubeModalClose" title="Close" aria-label="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="mv-modal__form">
+                <label for="youtubeUrlInput" class="mv-modal__label">YouTube URL</label>
+                <input type="url"
+                       id="youtubeUrlInput"
+                       class="mv-modal__input"
+                       placeholder="Paste a YouTube URL"
+                       autocomplete="off"
+                       required>
+                <div class="mv-modal__error" id="youtubeModalError">Enter a valid YouTube URL</div>
+                <div class="mv-modal__help" id="youtubeModalHelp">The video is downloaded to your local library and matched to this track.</div>
+                <div class="mv-modal__status" id="youtubeModalStatus">
+                    <span class="st-spinner" style="width:14px;height:14px"></span>
+                    <span id="youtubeModalStatusText">Fetching video&hellip;</span>
+                </div>
+            </div>
+            <div class="mv-modal__footer">
+                <button class="mv-btn mv-btn--ghost" id="youtubeModalCancel">Cancel</button>
+                <button class="mv-btn mv-btn--primary" id="youtubeModalConfirm">
+                    <span class="mv-btn__spinner" id="youtubeModalSpinner" style="display:none"></span>
+                    <span id="youtubeModalConfirmText">Download</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html> 

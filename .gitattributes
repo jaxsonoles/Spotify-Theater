@@ -1,0 +1,21 @@
+# Normalize line endings so the repo is consistent regardless of the platform
+# a contributor is on. Checked-in files use LF; Git converts on checkout for
+# Windows working copies according to core.autocrlf.
+* text=auto
+
+# Explicitly text, so diffs stay readable.
+*.js    text
+*.json  text
+*.html  text
+*.css   text
+*.py    text eol=lf
+*.md    text
+*.txt   text
+
+# Never touch these.
+*.png   binary
+*.jpg   binary
+*.mp4   binary
+*.mkv   binary
+*.webm  binary
+*.db    binary

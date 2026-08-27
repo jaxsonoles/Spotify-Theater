@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connecting - Spotify Theater</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="signin.css">
+    <style>
+        .callback-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            text-align: center;
+            padding: var(--spacing-xl);
+        }
+
+        .callback-spinner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid var(--color-bg-elevated);
+            border-top-color: var(--color-spotify);
+            border-radius: 50%;
+            animation: callback-spinner 1s linear infinite;
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .callback-message {
+            font-size: var(--font-size-lg);
+            color: var(--color-text);
+            margin-bottom: var(--spacing-md);
+        }
+
+        .callback-submessage {
+            font-size: var(--font-size-md);
+            color: var(--color-text-secondary);
+        }
+
+        .callback-error {
+            color: #ff4444;
+            margin-top: var(--spacing-md);
+            padding: var(--spacing-md);
+            background-color: rgba(255, 68, 68, 0.1);
+            border-radius: var(--border-radius-md);
+            max-width: 400px;
+        }
+
+        @keyframes callback-spinner {
+            from { transform: rotate(0turn); }
+            to { transform: rotate(1turn); }
+        }
+    </style>
+</head>
+<body class="signin-page">
+    <div class="callback-container">
+        <div class="callback-spinner" aria-hidden="true"></div>
+        <h1 class="callback-message">Completing sign in...</h1>
+        <p class="callback-submessage">Please wait while we set up your account</p>
+        <div id="error-message" class="callback-error" style="display: none;"></div>
+    </div>
+    <script>
+        // Function to show error message
+        function showError(message, submessage, details = '') {
+            document.querySelector('.callback-spinner').style.display = 'none';
+            document.querySelector('.callback-message').textContent = message;
+            document.querySelector('.callback-submessage').textContent = submessage;
+            const errorMessage = document.getElementById('error-message');
+            errorMessage.textContent = details || message;
+            errorMessage.style.display = 'block';
+            console.error('Authentication error:', { message, submessage, details });
+        }
+
+        // Function to exchange code for token
+        async function exchangeCodeForToken(code) {
+            try {
+                console.log('Exchanging code for token...');
+                const response = await fetch('/api/token', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ code })
+                });
+
+                console.log('Token exchange response status:', response.status);
+                const data = await response.json();
+                console.log('Token exchange response:', data);
+
+                if (!response.ok) {
+                    throw new Error(data.error_description || data.error || 'Failed to exchange token');
+                }
+
+                // Store the tokens
+                localStorage.setItem('spotify_access_token', data.access_token);
+                localStorage.setItem('spotify_refresh_token', data.refresh_token);
+                localStorage.setItem('spotify_token_expires', Date.now() + (data.expires_in * 1000));
+
+                // Clear the auth code
+                localStorage.removeItem('spotify_auth_code');
+                localStorage.removeItem('spotify_auth_state');
+
+                console.log('Token exchange successful, redirecting to main app...');
+                // Redirect to main app
+                window.location.replace('/');
+            } catch (error) {
+                console.error('Token exchange error:', error);
+                showError(
+                    'Authentication Failed',
+                    'Failed to exchange authorization code',
+                    `Error: ${error.message}`
+                );
+            }
+        }
+
+        // Immediately process the authentication response
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('Processing authentication response...');
+            
+            // Get URL parameters
+            const params = new URLSearchParams(window.location.search);
+            const code = params.get('code');
+            const state = params.get('state');
+            const error = params.get('error');
+            const errorDescription = params.get('error_description');
+            const storedState = localStorage.getItem('spotify_auth_state');
+
+            console.log('Auth parameters:', {
+                hasCode: !!code,
+                hasState: !!state,
+                hasError: !!error,
+                errorDescription,
+                hasStoredState: !!storedState
+            });
+
+            // Show error if present
+            if (error) {
+                showError(
+                    'Authentication Failed',
+                    'There was a problem signing in',
+                    `Error: ${error}${errorDescription ? ` - ${errorDescription}` : ''}`
+                );
+                return;
+            }
+
+            // Verify state to prevent CSRF attacks
+            if (state !== storedState) {
+                showError(
+                    'Authentication Failed',
+                    'Security verification failed',
+                    `State mismatch. Received: ${state}, Expected: ${storedState}`
+                );
+                return;
+            }
+
+            if (code) {
+                // Exchange the code for a token
+                await exchangeCodeForToken(code);
+            } else {
+                showError(
+                    'Authentication Failed',
+                    'No authorization code received',
+                    'The authorization code is missing from the response'
+                );
+            }
+        });
+    </script>
+</body>
+</html> 
