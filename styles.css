@@ -238,9 +238,7 @@ button {
     min-width: 0;
 }
 
-/* The source logo carries its own padding; crop to the mark. */
 .mv-header__logo-frame {
-    position: relative;
     width: 30px;
     height: 30px;
     flex: none;
@@ -248,12 +246,13 @@ button {
     overflow: hidden;
 }
 
+/* Fit the whole mark instead of cropping into it. object-fit keeps any aspect
+   ratio undistorted, so replacing the logo file needs no CSS change. */
 .mv-header__logo-frame img {
-    position: absolute;
-    left: -13px;
-    top: -13px;
-    width: 56px;
-    height: 56px;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .mv-header__title {
