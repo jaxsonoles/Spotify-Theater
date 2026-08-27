@@ -3018,3 +3018,13 @@ button {
 }
 
 #downloadMissingBtn[hidden] { display: none; }
+
+/* The dragged row follows the pointer, so a reorder reads as a drag rather
+   than a faint opacity change. Raised above its siblings so it is not clipped
+   by the next row while it moves. */
+.mv-queue-item.dragging {
+    position: relative;
+    z-index: 3;
+    cursor: grabbing;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}

@@ -874,6 +874,13 @@
          * Call the Spotify Web API with a valid token, refreshing once on a 401.
          * Throws on any other failure; signs out when the session is truly gone.
          */
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        // Statuses worth trying again: an explicit rate limit, Spotify's
+        // "slow down" 403 under burst load, and transient gateway errors.
+        const RETRYABLE = new Set([403, 429, 500, 502, 503, 504]);
+        const MAX_ATTEMPTS = 4;
+
         async function spotifyFetch(url) {
             let token = await getAccessToken();
             if (!token) {
@@ -881,21 +888,38 @@
                 throw new Error('Not signed in');
             }
 
-            let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+            let lastStatus = 0;
 
-            if (response.status === 401) {
-                token = await refreshAccessToken();
-                if (!token) {
-                    signOut();
-                    throw new Error('Session expired');
+            for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+                if (response.status === 401) {
+                    token = await refreshAccessToken();
+                    if (!token) {
+                        signOut();
+                        throw new Error('Session expired');
+                    }
+                    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
                 }
-                response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+                if (response.ok) return response.json();
+
+                lastStatus = response.status;
+                if (!RETRYABLE.has(response.status) || attempt === MAX_ATTEMPTS) break;
+
+                // Spotify tells us how long to wait when it means it; otherwise
+                // back off exponentially with a little jitter so parallel page
+                // requests don't all return at the same instant.
+                const retryAfter = parseFloat(response.headers.get('retry-after'));
+                const waitMs = Number.isFinite(retryAfter)
+                    ? (retryAfter * 1000) + 250
+                    : (2 ** attempt) * 400 + Math.random() * 300;
+
+                console.warn(`Spotify ${response.status} on ${url} - retrying in ${Math.round(waitMs)}ms`);
+                await sleep(waitMs);
             }
 
-            if (!response.ok) {
-                throw new Error(`Spotify request failed (${response.status})`);
-            }
-            return response.json();
+            throw new Error(`Spotify request failed (${lastStatus})`);
         }
 
         // Function to fetch user profile
@@ -1073,19 +1097,43 @@
             return playlist?.items?.total ?? playlist?.tracks?.total ?? 0;
         }
 
+        // How many page requests may be in flight at once. Firing every page
+        // simultaneously turned a 2,900-track playlist into a 29-request burst,
+        // which Spotify throttles - the whole playlist then failed rather than
+        // loading slightly slower.
+        const PAGE_CONCURRENCY = 4;
+
+        /** Run tasks with a bounded number in flight, preserving input order. */
+        async function mapLimited(items, limit, task) {
+            const results = new Array(items.length);
+            let cursor = 0;
+
+            async function worker() {
+                while (cursor < items.length) {
+                    const index = cursor++;
+                    results[index] = await task(items[index], index);
+                }
+            }
+
+            await Promise.all(
+                Array.from({ length: Math.min(limit, items.length) }, worker)
+            );
+            return results;
+        }
+
         async function fetchAllPages(baseUrl, pageSize) {
             const separator = baseUrl.includes('?') ? '&' : '?';
-            const first = await spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=0`);
+            const page = offset => spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=${offset}`);
+
+            const first = await page(0);
 
             const total = first.total || first.items.length;
             const offsets = [];
             for (let offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
 
-            const rest = await Promise.all(offsets.map(offset =>
-                spotifyFetch(`${baseUrl}${separator}limit=${pageSize}&offset=${offset}`)
-            ));
+            const rest = await mapLimited(offsets, PAGE_CONCURRENCY, page);
 
-            return [...first.items, ...rest.flatMap(page => page.items)];
+            return [...first.items, ...rest.flatMap(p => p.items)];
         }
 
         // Which playlist-contents endpoint this account is served. Resolved once
@@ -1677,14 +1725,30 @@
 
         async function playTrackByIndex(index) {
             if (index < 0 || index >= state.queue.length) return;
-            
-            // Clear any previous video state first
-            clearVideoState();
-            
-            state.currentQueueIndex = index;
+
             const item = state.queue[index];
             if (!item || !item.track) return;
-            
+
+            // Resolve availability BEFORE moving the highlight. Marking the row
+            // active first meant an unavailable track flashed as "now playing" -
+            // and the up-next panel truncated to it - for the whole round trip,
+            // then jumped to whatever it skipped to. The answer is normally
+            // already cached, so this costs nothing in the common case.
+            const artistNameForCheck = item.track.artists.map(a => a.name).join(', ');
+            const availability = await checkVideoAvailability(
+                item.track.name, artistNameForCheck, item.track.id);
+
+            if (!availability.available) {
+                const nextAvailableIndex = await skipToNextAvailable(index);
+                if (nextAvailableIndex !== -1) await playTrackByIndex(nextAvailableIndex);
+                return;
+            }
+
+            // Clear any previous video state first
+            clearVideoState();
+
+            state.currentQueueIndex = index;
+
             // Remove .active from all track items
             document.querySelectorAll('.mv-track-item').forEach(item => item.classList.remove('active'));
             
@@ -1704,15 +1768,10 @@
             // Update song info display
             updateSongInfo(item.track);
             
-            // Play the video
+            // Availability is already resolved above.
             const track = item.track;
-            
-            const artistName = track.artists.map(a => a.name).join(', ');
-            const videoCheck = await checkVideoAvailability(track.name, artistName, track.id);
-
-            if (videoCheck.available) {
-                // Use the file path as-is (already in correct format)
-                const videoUrl = `/api/video/${encodeURIComponent(videoCheck.filePath)}`;
+            const artistName = artistNameForCheck;
+            const videoUrl = `/api/video/${encodeURIComponent(availability.filePath)}`;
 
                 // Get the main video element
                 const mainVideo = document.getElementById('mainVideo');
@@ -1744,21 +1803,6 @@
                         });
                     };
                 }
-            } else {
-                // Track is not available, skip to next available track
-                console.log(`Track "${track.name}" by "${artistName}" is not available, skipping to next available track`);
-                const nextAvailableIndex = await skipToNextAvailable();
-                
-                if (nextAvailableIndex !== -1) {
-                    // Found an available track, play it
-                    await playTrackByIndex(nextAvailableIndex);
-                    return;
-                } else {
-                    // No available tracks found - show message
-                    console.log('No available tracks found in playlist');
-                    return;
-                }
-            }
         }
 
         // Update next/previous track functions to use skip logic
@@ -2016,7 +2060,7 @@
             modalQueueList.appendChild(modalFragment);
             
             // Setup drag and drop for modal
-            setupModalDragAndDrop();
+            setupQueueDragAndDrop('modalQueueList');
         }
 
         // There are four shuffle buttons across the player, the inline queue
@@ -2237,115 +2281,12 @@
         }
 
         // Setup drag and drop for modal queue
-        function setupModalDragAndDrop() {
-            const queueItems = document.querySelectorAll('#modalQueueList .mv-queue-item');
-            
-            queueItems.forEach(item => {
-                const dragHandle = item.querySelector('.mv-queue-item__drag-handle');
-                
-                dragHandle.addEventListener('mousedown', (e) => {
-                    e.preventDefault();
-                    startModalDrag(item, e);
-                });
-                
-                dragHandle.addEventListener('touchstart', (e) => {
-                    e.preventDefault();
-                    startModalDrag(item, e.touches[0]);
-                });
-            });
-        }
 
         // Start modal drag operation
-        function startModalDrag(item, event) {
-            const originalIndex = parseInt(item.dataset.index);
-            let draggedItem = item;
-            
-            draggedItem.classList.add('dragging');
-            
-            const handleMouseMove = (e) => {
-                e.preventDefault();
-                const clientY = e.clientY || e.touches[0].clientY;
-                updateModalDragPosition(draggedItem, clientY);
-            };
-            
-            const handleMouseUp = (e) => {
-                e.preventDefault();
-                endModalDrag(draggedItem, originalIndex);
-                
-                document.removeEventListener('mousemove', handleMouseMove);
-                document.removeEventListener('mouseup', handleMouseUp);
-                document.removeEventListener('touchmove', handleMouseMove);
-                document.removeEventListener('touchend', handleMouseUp);
-            };
-            
-            document.addEventListener('mousemove', handleMouseMove);
-            document.addEventListener('mouseup', handleMouseUp);
-            document.addEventListener('touchmove', handleMouseMove);
-            document.addEventListener('touchend', handleMouseUp);
-        }
 
         // Update modal drag position
-        function updateModalDragPosition(draggedItem, clientY) {
-            const modalQueueList = document.getElementById('modalQueueList');
-            const items = Array.from(modalQueueList.children);
-            
-            // Remove drag-over class from all items
-            items.forEach(item => item.classList.remove('drag-over'));
-            
-            // Find the item under the cursor
-            const rect = modalQueueList.getBoundingClientRect();
-            const relativeY = clientY - rect.top;
-            
-            let targetIndex = 0;
-            for (let i = 0; i < items.length; i++) {
-                const itemRect = items[i].getBoundingClientRect();
-                const itemTop = itemRect.top - rect.top;
-                const itemBottom = itemTop + itemRect.height;
-                
-                if (relativeY >= itemTop && relativeY <= itemBottom) {
-                    targetIndex = i;
-                    items[i].classList.add('drag-over');
-                    break;
-                }
-            }
-        }
 
         // End modal drag operation
-        function endModalDrag(draggedItem, originalIndex) {
-            draggedItem.classList.remove('dragging');
-            
-            const modalQueueList = document.getElementById('modalQueueList');
-            const items = Array.from(modalQueueList.children);
-            
-            // Find the target position
-            const dragOverItem = modalQueueList.querySelector('.drag-over');
-            if (dragOverItem) {
-                const targetIndex = parseInt(dragOverItem.dataset.index);
-                dragOverItem.classList.remove('drag-over');
-                
-                // Reorder the queue
-                if (originalIndex !== targetIndex) {
-                    const [movedItem] = state.queue.splice(originalIndex, 1);
-                    state.queue.splice(targetIndex, 0, movedItem);
-
-                    // Reorder the QUEUE only. originalPlaylistOrder is the
-                    // immutable snapshot un-shuffle restores from; splicing it
-                    // by a queue index moved a completely different track once
-                    // the queue had been shuffled.
-
-                    // Update current index if needed
-                    if (state.currentQueueIndex === originalIndex) {
-                        state.currentQueueIndex = targetIndex;
-                    } else if (state.currentQueueIndex > originalIndex && state.currentQueueIndex <= targetIndex) {
-                        state.currentQueueIndex--;
-                    } else if (state.currentQueueIndex < originalIndex && state.currentQueueIndex >= targetIndex) {
-                        state.currentQueueIndex++;
-                    }
-                    
-                    refreshQueueViews();
-                }
-            }
-        }
 
         // Toggle shuffle functionality (old version - removed to avoid conflicts)
 
@@ -2376,14 +2317,21 @@
          *
          * @returns {Promise<number>} the queue index to play, or -1 if none.
          */
-        async function skipToNextAvailable() {
+        /**
+         * @param {number} [fromIndex] the search starts just after this position.
+         *        Defaults to the playing track. playTrackByIndex passes the track
+         *        the user actually asked for, which is not the current one yet at
+         *        that point - without it, picking an unavailable track resumed the
+         *        search from wherever playback happened to be instead.
+         */
+        async function skipToNextAvailable(fromIndex = state.currentQueueIndex) {
             if (state.queue.length === 0) return -1;
 
             // With repeat off, the queue ends at the end. Wrapping unconditionally
             // meant an unavailable track near the end silently restarted the
             // playlist from the top and playback never finished.
             const canWrap = state.repeatMode === 'all';
-            const start = state.currentQueueIndex + 1;
+            const start = fromIndex + 1;
 
             const candidates = [];
             for (let step = 0; step < state.queue.length; step++) {
@@ -2483,7 +2431,7 @@
             queueList.appendChild(queueFragment);
 
             // Setup drag and drop
-            setupDragAndDrop();
+            setupQueueDragAndDrop('queueList');
         }
 
         // Remove track from queue
@@ -2569,121 +2517,117 @@
         }
 
         // Setup drag and drop for queue reordering
-        function setupDragAndDrop() {
-            // Scope to the inline panel. The modal queue uses the same
-            // .mv-queue-item class but is not re-rendered by updateQueueDisplay,
-            // so an unscoped query re-bound its rows on every track change -
-            // handlers accumulated without bound, and dragging a modal row
-            // reordered against the inline list's geometry.
-            const queueItems = document.querySelectorAll('#queueList .mv-queue-item');
+        /* ---- Queue drag and drop ----------------------------------------
+         * One implementation for both the inline panel and the queue modal.
+         * They were byte-identical 86-line copies differing only in the list id,
+         * which meant every fix had to be made twice - and one of them always
+         * got missed.
+         * ---------------------------------------------------------------- */
 
-            queueItems.forEach(item => {
+        function setupQueueDragAndDrop(listId) {
+            document.querySelectorAll(`#${listId} .mv-queue-item`).forEach(item => {
                 const dragHandle = item.querySelector('.mv-queue-item__drag-handle');
                 if (!dragHandle) return;
 
-                dragHandle.addEventListener('mousedown', (e) => {
+                dragHandle.addEventListener('mousedown', e => {
                     e.preventDefault();
-                    startDrag(item, e);
+                    startQueueDrag(listId, item, e);
                 });
-                
-                dragHandle.addEventListener('touchstart', (e) => {
+                dragHandle.addEventListener('touchstart', e => {
                     e.preventDefault();
-                    startDrag(item, e.touches[0]);
+                    startQueueDrag(listId, item, e.touches[0]);
                 });
             });
         }
 
-        // Start drag operation
-        function startDrag(item, event) {
-            const originalIndex = parseInt(item.dataset.index);
-            let draggedItem = item;
-            
-            draggedItem.classList.add('dragging');
-            
-            const handleMouseMove = (e) => {
+        function startQueueDrag(listId, item, event) {
+            const originalIndex = parseInt(item.dataset.index, 10);
+            const startY = event.clientY;
+
+            item.classList.add('dragging');
+
+            const handleMove = e => {
                 e.preventDefault();
-                const clientY = e.clientY || e.touches[0].clientY;
-                updateDragPosition(draggedItem, clientY);
+                const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+                if (clientY == null) return;
+
+                // Let the row track the pointer. Without this the only feedback
+                // was a faint opacity change, so the drag read as "nothing is
+                // happening" even though the reorder was working.
+                item.style.transform = `translateY(${clientY - startY}px)`;
+                updateQueueDragPosition(listId, clientY);
             };
-            
-            const handleMouseUp = (e) => {
+
+            const handleUp = e => {
                 e.preventDefault();
-                endDrag(draggedItem, originalIndex);
-                
-                document.removeEventListener('mousemove', handleMouseMove);
-                document.removeEventListener('mouseup', handleMouseUp);
-                document.removeEventListener('touchmove', handleMouseMove);
-                document.removeEventListener('touchend', handleMouseUp);
+                item.style.transform = '';
+                endQueueDrag(listId, item, originalIndex);
+
+                document.removeEventListener('mousemove', handleMove);
+                document.removeEventListener('mouseup', handleUp);
+                document.removeEventListener('touchmove', handleMove);
+                document.removeEventListener('touchend', handleUp);
             };
-            
-            document.addEventListener('mousemove', handleMouseMove);
-            document.addEventListener('mouseup', handleMouseUp);
-            document.addEventListener('touchmove', handleMouseMove);
-            document.addEventListener('touchend', handleMouseUp);
+
+            document.addEventListener('mousemove', handleMove);
+            document.addEventListener('mouseup', handleUp);
+            document.addEventListener('touchmove', handleMove);
+            document.addEventListener('touchend', handleUp);
         }
 
-        // Update drag position
-        function updateDragPosition(draggedItem, clientY) {
-            const queueList = document.getElementById('queueList');
-            const items = Array.from(queueList.children);
-            
-            // Remove drag-over class from all items
-            items.forEach(item => item.classList.remove('drag-over'));
-            
-            // Find the item under the cursor
-            const rect = queueList.getBoundingClientRect();
-            const relativeY = clientY - rect.top;
-            
-            let targetIndex = 0;
-            for (let i = 0; i < items.length; i++) {
-                const itemRect = items[i].getBoundingClientRect();
-                const itemTop = itemRect.top - rect.top;
-                const itemBottom = itemTop + itemRect.height;
-                
-                if (relativeY >= itemTop && relativeY <= itemBottom) {
-                    targetIndex = i;
-                    items[i].classList.add('drag-over');
+        /** Highlight the row the pointer is currently over. */
+        function updateQueueDragPosition(listId, clientY) {
+            const list = document.getElementById(listId);
+            if (!list) return;
+
+            const items = Array.from(list.children);
+            items.forEach(row => row.classList.remove('drag-over'));
+
+            for (const row of items) {
+                const rect = row.getBoundingClientRect();
+                if (clientY >= rect.top && clientY <= rect.bottom) {
+                    row.classList.add('drag-over');
                     break;
                 }
             }
         }
 
-        // End drag operation
-        function endDrag(draggedItem, originalIndex) {
+        function endQueueDrag(listId, draggedItem, originalIndex) {
             draggedItem.classList.remove('dragging');
-            
-            const queueList = document.getElementById('queueList');
-            const items = Array.from(queueList.children);
-            
-            // Find the target position
-            const dragOverItem = queueList.querySelector('.drag-over');
-            if (dragOverItem) {
-                const targetIndex = parseInt(dragOverItem.dataset.index);
-                dragOverItem.classList.remove('drag-over');
-                
-                // Reorder the queue
-                if (originalIndex !== targetIndex) {
-                    const [movedItem] = state.queue.splice(originalIndex, 1);
-                    state.queue.splice(targetIndex, 0, movedItem);
 
-                    // Reorder the QUEUE only. originalPlaylistOrder is the
-                    // immutable snapshot un-shuffle restores from; splicing it
-                    // by a queue index moved a completely different track once
-                    // the queue had been shuffled.
+            const list = document.getElementById(listId);
+            if (!list) return;
 
-                    // Update current index if needed
-                    if (state.currentQueueIndex === originalIndex) {
-                        state.currentQueueIndex = targetIndex;
-                    } else if (state.currentQueueIndex > originalIndex && state.currentQueueIndex <= targetIndex) {
-                        state.currentQueueIndex--;
-                    } else if (state.currentQueueIndex < originalIndex && state.currentQueueIndex >= targetIndex) {
-                        state.currentQueueIndex++;
-                    }
-                    
-                    refreshQueueViews();
-                }
+            const dragOverItem = list.querySelector('.drag-over');
+            if (!dragOverItem) return;   // released outside any row: leave the order alone
+
+            const targetIndex = parseInt(dragOverItem.dataset.index, 10);
+            dragOverItem.classList.remove('drag-over');
+
+            if (!Number.isInteger(targetIndex) || originalIndex === targetIndex) return;
+
+            // Reorder the QUEUE only. originalPlaylistOrder is the immutable
+            // snapshot un-shuffle restores from.
+            const [movedItem] = state.queue.splice(originalIndex, 1);
+            state.queue.splice(targetIndex, 0, movedItem);
+
+            // Keep the playing track pointed at the same song.
+            if (state.currentQueueIndex === originalIndex) {
+                state.currentQueueIndex = targetIndex;
+            } else if (state.currentQueueIndex > originalIndex && state.currentQueueIndex <= targetIndex) {
+                state.currentQueueIndex--;
+            } else if (state.currentQueueIndex < originalIndex && state.currentQueueIndex >= targetIndex) {
+                state.currentQueueIndex++;
             }
+
+            refreshQueueViews();
         }
+
+        // Start drag operation
+
+        // Update drag position
+
+        // End drag operation
 
         // Function to show player page
 
