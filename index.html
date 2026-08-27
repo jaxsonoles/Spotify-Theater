@@ -615,7 +615,11 @@
         }
 
         function toggleShuffle() {
-            if (state.queue.length === 0) return;
+            if (state.queue.length === 0) {
+                // Silently doing nothing reads as a broken button.
+                showShuffleFeedback('Nothing queued to shuffle');
+                return;
+            }
 
             // A queue exists but nothing is playing yet (currentQueueIndex is -1
             // right after a playlist is picked, while the shuffle button is
@@ -648,37 +652,33 @@
             } else {
                 // Disable shuffle - restore original order
                 state.isShuffled = false;
-                
-                if (state.originalQueue.length > 0) {
-                    // Find the playing track's home in the original order. With
-                    // nothing playing there is no track to locate, so just
-                    // restore the order and leave the index alone.
+
+                // Fall back to the playlist snapshot when no pre-shuffle order
+                // was recorded, so un-shuffle always restores something rather
+                // than leaving the queue shuffled with the button showing off.
+                const restoreTo = state.originalQueue.length
+                    ? state.originalQueue
+                    : state.originalPlaylistOrder;
+
+                if (restoreTo.length > 0) {
+                    // Keep playing the same track: find where it lives in the
+                    // restored order rather than jumping to the top.
                     const currentTrack = hasCurrent ? state.queue[state.currentQueueIndex] : null;
                     const originalIndex = currentTrack
-                        ? state.originalQueue.findIndex(item => item.track.id === currentTrack.track.id)
+                        ? restoreTo.findIndex(item => item.track.id === currentTrack.track.id)
                         : -1;
 
-                    // Restore original queue
-                    state.queue = [...state.originalQueue];
+                    state.queue = [...restoreTo];
                     if (hasCurrent) {
                         state.currentQueueIndex = originalIndex >= 0 ? originalIndex : 0;
                     }
-
-                    // Clear original queue
                     state.originalQueue = [];
                 }
-                
+
                 showShuffleFeedback('Queue restored to original order');
             }
 
-            updateQueueDisplay();
-            updateShuffleButtons();
-
-            // Repaint the fullscreen queue only while it is actually on screen.
-            const fullscreenQueue = document.getElementById('fullscreenQueueOverlay');
-            if (fullscreenQueue && fullscreenQueue.classList.contains('active')) {
-                updateFullscreenQueueDisplay();
-            }
+            refreshQueueViews();
         }
 
         function shuffleArray(array) {
@@ -1631,9 +1631,16 @@
             const randomTrack = state.originalPlaylistOrder[randomIndex];
             
             if (randomTrack && randomTrack.track) {
-                // Enable shuffle mode
+                // Remember the order to restore before shuffling. Without this,
+                // state.originalQueue stayed empty and turning shuffle back off
+                // silently did nothing but flip the button.
+                if (!state.isShuffled) {
+                    state.originalQueue = state.queue.length
+                        ? [...state.queue]
+                        : [...state.originalPlaylistOrder];
+                }
                 state.isShuffled = true;
-                
+
                 const shuffledQueue = shuffleArray(state.originalPlaylistOrder);
 
                 // Find the selected track in the shuffled array and move it to the front
@@ -1646,10 +1653,9 @@
                 // Set the new queue and current index
                 state.queue = shuffledQueue;
                 state.currentQueueIndex = 0;
-                
-                // Update queue display
-                updateQueueDisplay();
-                
+
+                refreshQueueViews();
+
                 // Play the selected track
                 await playCurrentTrack();
                 
@@ -1692,8 +1698,8 @@
                 }
             }
             
-            // Update queue display to show current track
-            updateQueueDisplay();
+            // The active row changes in every view of the queue.
+            refreshQueueViews();
             
             // Update song info display
             updateSongInfo(item.track);
@@ -1766,7 +1772,7 @@
             if (state.currentQueueIndex >= state.queue.length) {
                 state.currentQueueIndex = -1;
                 clearVideoState();
-                updateQueueDisplay();
+                refreshQueueViews();
                 return;
             }
             
@@ -1827,14 +1833,41 @@
         // Create new random queue
         function createNewRandomQueue() {
             if (state.originalPlaylistOrder.length === 0) return;
-            
-            // Create a completely new random order
-            state.queue = shuffleArray(state.originalPlaylistOrder);
-            state.currentQueueIndex = -1;
-            
-            updateQueueDisplay();
-            updateModalQueueDisplay();
-            
+
+            // A re-roll is still shuffled, so record the state and the order to
+            // restore. Previously this left isShuffled false, so the shuffle
+            // buttons showed "off" over a shuffled queue and un-shuffling was
+            // a no-op.
+            if (!state.isShuffled) {
+                state.originalQueue = state.queue.length
+                    ? [...state.queue]
+                    : [...state.originalPlaylistOrder];
+            }
+            state.isShuffled = true;
+
+            // Keep whatever is playing at the front of the new order. Resetting
+            // the index to -1 mid-song left the video playing with no row marked
+            // active anywhere, and Next then jumped to the top of the new order
+            // instead of continuing.
+            const playing = state.currentQueueIndex >= 0
+                ? state.queue[state.currentQueueIndex]
+                : null;
+
+            const reshuffled = shuffleArray(state.originalPlaylistOrder);
+
+            if (playing) {
+                const at = reshuffled.findIndex(item => item.track.id === playing.track.id);
+                if (at !== -1) reshuffled.splice(at, 1);
+                reshuffled.unshift(playing);
+                state.queue = reshuffled;
+                state.currentQueueIndex = 0;
+            } else {
+                state.queue = reshuffled;
+                state.currentQueueIndex = -1;
+            }
+
+            refreshQueueViews();
+
             // Show feedback
             const modal = document.getElementById('queueModal');
             if (modal) {
@@ -1888,7 +1921,7 @@
         // Handlers read dataset.index off the row rather than deriving it from
         // DOM position: the inline panel renders only from state.currentQueueIndex
         // forward, so its first row is not index 0.
-        function setupQueueListDelegation(list, isModal) {
+        function setupQueueListDelegation(list) {
             if (list.dataset.delegated === 'true') return;
             list.dataset.delegated = 'true';
 
@@ -1908,10 +1941,11 @@
                 const index = parseInt(row.dataset.index, 10);
                 if (!Number.isInteger(index)) return;
 
+                // Both mutators repaint every view themselves, so there is no
+                // per-list refresh to do here.
                 if (e.target.closest('.mv-queue-item__action--delete')) {
                     e.stopPropagation();
                     removeFromQueue(index);
-                    if (isModal) updateModalQueueDisplay();
                     return;
                 }
 
@@ -1919,7 +1953,6 @@
                 if (e.target.closest('.mv-queue-item__action')) return;
 
                 await playTrackByIndex(index);
-                if (isModal) updateModalQueueDisplay(); // Refresh modal display
             });
         }
 
@@ -1939,7 +1972,7 @@
             }
             
             modalQueueList.innerHTML = '';
-            setupQueueListDelegation(modalQueueList, true);
+            setupQueueListDelegation(modalQueueList);
 
             const modalFragment = document.createDocumentFragment();
 
@@ -2084,40 +2117,14 @@
         }
 
 
+        // The fullscreen overlay renders from index 0, same as the queue array,
+        // so its remove button is just removeFromQueue. It used to be a second
+        // implementation with subtly different rules - it wiped the playlist
+        // snapshot when removing the last track, and skipped the pre-shuffle
+        // bookkeeping - so the two drifted apart depending on which list you
+        // happened to remove from.
         function removeFromFullscreenQueue(index) {
-            if (index < 0 || index >= state.queue.length) return;
-            
-            // If removing the current track, play the next one
-            if (index === state.currentQueueIndex) {
-                if (state.queue.length > 1) {
-                    state.queue.splice(index, 1);
-                    if (state.currentQueueIndex >= state.queue.length) {
-                        state.currentQueueIndex = state.queue.length - 1;
-                    }
-                    // Play the track at the new current index
-                    if (state.currentQueueIndex >= 0) {
-                        playTrackByIndex(state.currentQueueIndex);
-                    }
-                } else {
-                    // Last track in queue. Reset the queue only - calling
-                    // clearQueue() here also wiped state.originalPlaylistOrder,
-                    // which hid the shuffle button and made "New order" and
-                    // un-shuffling impossible even though the playlist was still
-                    // loaded on screen.
-                    state.queue = [];
-                    state.currentQueueIndex = -1;
-                    stopPlayback();
-                }
-            } else {
-                // Removing a different track
-                state.queue.splice(index, 1);
-                if (index < state.currentQueueIndex) {
-                    state.currentQueueIndex--;
-                }
-            }
-            
-            updateFullscreenQueueDisplay();
-            updateQueueDisplay();
+            removeFromQueue(index);
         }
 
         function moveQueueItemUp(index) {
@@ -2135,8 +2142,7 @@
                 state.currentQueueIndex = index;
             }
             
-            updateFullscreenQueueDisplay();
-            updateQueueDisplay();
+            refreshQueueViews();
         }
 
         function moveQueueItemDown(index) {
@@ -2154,8 +2160,7 @@
                 state.currentQueueIndex = index;
             }
             
-            updateFullscreenQueueDisplay();
-            updateQueueDisplay();
+            refreshQueueViews();
         }
 
         function setupFullscreenDragAndDrop() {
@@ -2204,28 +2209,25 @@
                     e.preventDefault();
                     if (item !== draggedElement) {
                         const dropIndex = parseInt(item.dataset.index);
-                        
-                        // Remove the dragged item from its original position
+
+                        // Same insertion rule as the inline and modal lists:
+                        // splice into the target's original index after removing
+                        // the dragged row. This overlay used to subtract one when
+                        // dragging downwards, so the identical gesture landed a
+                        // row apart depending on which list you did it in.
                         const draggedItem = state.queue.splice(draggedIndex, 1)[0];
-                        
-                        // Adjust drop index if we removed an item before it
-                        const adjustedDropIndex = draggedIndex < dropIndex ? dropIndex - 1 : dropIndex;
-                        
-                        // Insert the item at the new position
-                        state.queue.splice(adjustedDropIndex, 0, draggedItem);
-                        
-                        // Update current queue index if needed
-                        if (draggedIndex === state.currentQueueIndex) {
-                            state.currentQueueIndex = adjustedDropIndex;
-                        } else if (draggedIndex < state.currentQueueIndex && adjustedDropIndex >= state.currentQueueIndex) {
+                        state.queue.splice(dropIndex, 0, draggedItem);
+
+                        // Keep the playing track pointed at the same song.
+                        if (state.currentQueueIndex === draggedIndex) {
+                            state.currentQueueIndex = dropIndex;
+                        } else if (state.currentQueueIndex > draggedIndex && state.currentQueueIndex <= dropIndex) {
                             state.currentQueueIndex--;
-                        } else if (draggedIndex > state.currentQueueIndex && adjustedDropIndex <= state.currentQueueIndex) {
+                        } else if (state.currentQueueIndex < draggedIndex && state.currentQueueIndex >= dropIndex) {
                             state.currentQueueIndex++;
                         }
                         
-                        // Update displays
-                        updateFullscreenQueueDisplay();
-                        updateQueueDisplay();
+                        refreshQueueViews();
                         
                         // Remove drag-over class
                         item.classList.remove('drag-over');
@@ -2325,10 +2327,12 @@
                 if (originalIndex !== targetIndex) {
                     const [movedItem] = state.queue.splice(originalIndex, 1);
                     state.queue.splice(targetIndex, 0, movedItem);
-                    
-                    const [movedOriginalItem] = state.originalPlaylistOrder.splice(originalIndex, 1);
-                    state.originalPlaylistOrder.splice(targetIndex, 0, movedOriginalItem);
-                    
+
+                    // Reorder the QUEUE only. originalPlaylistOrder is the
+                    // immutable snapshot un-shuffle restores from; splicing it
+                    // by a queue index moved a completely different track once
+                    // the queue had been shuffled.
+
                     // Update current index if needed
                     if (state.currentQueueIndex === originalIndex) {
                         state.currentQueueIndex = targetIndex;
@@ -2338,8 +2342,7 @@
                         state.currentQueueIndex++;
                     }
                     
-                    updateQueueDisplay();
-                    updateModalQueueDisplay();
+                    refreshQueueViews();
                 }
             }
         }
@@ -2349,17 +2352,19 @@
         // Generate queue based on shuffle state
         function generateQueue() {
             if (state.originalPlaylistOrder.length === 0) return;
-            
-            // For now, include all tracks in queue - availability will be checked on-demand
-            if (state.isShuffled) {
-                state.queue = shuffleArray(state.originalPlaylistOrder);
-            } else {
-                // Use original order
-                state.queue = [...state.originalPlaylistOrder];
-            }
-            
+
+            // The queue is rebuilt from the newly loaded playlist, so any
+            // pre-shuffle order recorded for the PREVIOUS playlist is stale.
+            // Leaving it meant turning shuffle off later replaced the queue with
+            // the old playlist's tracks while the new one was on screen.
+            state.originalQueue = [];
+
+            state.queue = state.isShuffled
+                ? shuffleArray(state.originalPlaylistOrder)
+                : [...state.originalPlaylistOrder];
+
             state.currentQueueIndex = -1;
-            updateQueueDisplay();
+            refreshQueueViews();
         }
 
         /**
@@ -2417,18 +2422,8 @@
 
             renderQueueCount();
 
-            if (state.queue.length === 0 || state.currentQueueIndex < 0) {
-                // Two distinct empty states: no queue at all, vs. a queue that
-                // exists but has not started. The header count shows the latter.
-                const hasQueue = state.queue.length > 0;
-                queueList.innerHTML = hasQueue
-                    ? `
-                    <div class="mv-queue-empty">
-                        <p>Nothing playing yet</p>
-                        <p>Pick a track to start this queue.</p>
-                    </div>
-                `
-                    : `
+            if (state.queue.length === 0) {
+                queueList.innerHTML = `
                     <div class="mv-queue-empty">
                         <p>Nothing queued yet</p>
                         <p>Pick a playlist to build a queue.</p>
@@ -2436,14 +2431,18 @@
                 `;
                 return;
             }
-            
+
             queueList.innerHTML = '';
-            setupQueueListDelegation(queueList, false);
+            setupQueueListDelegation(queueList);
 
             const queueFragment = document.createDocumentFragment();
 
-            // Show current song and upcoming songs
-            for (let i = state.currentQueueIndex; i < state.queue.length; i++) {
+            // Show the current song and everything after it. Before playback
+            // starts currentQueueIndex is -1, which meant "render nothing" and
+            // left the panel empty even with a full queue loaded - start from
+            // the top of the queue in that case.
+            const from = Math.max(0, state.currentQueueIndex);
+            for (let i = from; i < state.queue.length; i++) {
                 const item = state.queue[i];
                 const track = item.track;
                 const queueItem = document.createElement('div');
@@ -2492,11 +2491,16 @@
             if (index < 0 || index >= state.queue.length) return;
 
             const wasCurrent = index === state.currentQueueIndex;
+            const [removed] = state.queue.splice(index, 1);
 
-            // Only mutate the queue. originalPlaylistOrder is an immutable snapshot of the
-            // playlist (used to restore order when un-shuffling); splicing it by the queue
-            // index removed the wrong track once the queue had been shuffled/reordered.
-            state.queue.splice(index, 1);
+            // originalPlaylistOrder is an immutable snapshot of the playlist, so
+            // it is never spliced by a queue index. But the pre-shuffle order
+            // must lose the track too, or un-shuffling brings it back.
+            if (removed && state.originalQueue.length) {
+                const mirror = state.originalQueue.findIndex(
+                    item => item.track.id === removed.track.id);
+                if (mirror !== -1) state.originalQueue.splice(mirror, 1);
+            }
 
             if (wasCurrent) {
                 if (state.queue.length === 0) {
@@ -2514,25 +2518,53 @@
                 state.currentQueueIndex--;
             }
 
-            updateQueueDisplay();
-            updateModalQueueDisplay();
+            refreshQueueViews();
         }
 
         // Clear entire queue
+        /**
+         * Repaint every view of the queue.
+         *
+         * There are three: the inline rail panel, the queue modal, and the
+         * fullscreen overlay. Mutations used to refresh an ad-hoc pair of them,
+         * so whichever was left out kept showing a stale order.
+         */
+        function refreshQueueViews() {
+            updateQueueDisplay();
+            updateModalQueueDisplay();
+            // Only worth rebuilding while it is actually on screen.
+            const overlay = document.getElementById('fullscreenQueueOverlay');
+            if (overlay && overlay.classList.contains('active')) {
+                updateFullscreenQueueDisplay();
+            }
+            updateShuffleButtons();
+        }
+
         // Stop playback and repaint the queue views, leaving the loaded playlist
         // (state.originalPlaylistOrder) intact.
         function stopPlayback() {
             clearVideoState();
             updateSongInfo(null);
-            updateQueueDisplay();
-            updateModalQueueDisplay();
+            refreshQueueViews();
         }
 
-        // Drop the queue AND the loaded playlist snapshot.
+        /**
+         * Empty the queue.
+         *
+         * Deliberately keeps state.originalPlaylistOrder: the playlist's track
+         * list is still on screen, and clearing the snapshot too made every row
+         * in it unclickable (playSelectedTrack had nothing to reseed from) until
+         * the playlist was picked again.
+         *
+         * Shuffle bookkeeping is reset as well, or the buttons stayed lit over
+         * an empty queue and the stale pre-shuffle order leaked into the next
+         * playlist.
+         */
         function clearQueue() {
             state.queue = [];
-            state.originalPlaylistOrder = [];
             state.currentQueueIndex = -1;
+            state.isShuffled = false;
+            state.originalQueue = [];
             stopPlayback();
         }
 
@@ -2633,10 +2665,12 @@
                 if (originalIndex !== targetIndex) {
                     const [movedItem] = state.queue.splice(originalIndex, 1);
                     state.queue.splice(targetIndex, 0, movedItem);
-                    
-                    const [movedOriginalItem] = state.originalPlaylistOrder.splice(originalIndex, 1);
-                    state.originalPlaylistOrder.splice(targetIndex, 0, movedOriginalItem);
-                    
+
+                    // Reorder the QUEUE only. originalPlaylistOrder is the
+                    // immutable snapshot un-shuffle restores from; splicing it
+                    // by a queue index moved a completely different track once
+                    // the queue had been shuffled.
+
                     // Update current index if needed
                     if (state.currentQueueIndex === originalIndex) {
                         state.currentQueueIndex = targetIndex;
@@ -2646,8 +2680,7 @@
                         state.currentQueueIndex++;
                     }
                     
-                    updateQueueDisplay();
-                    updateModalQueueDisplay();
+                    refreshQueueViews();
                 }
             }
         }
@@ -3413,9 +3446,21 @@
         function renderQueueCount() {
             const el = document.getElementById('queueTitle');
             const modalEl = document.getElementById('queueModalTitle');
-            const label = state.queue.length ? `Queue · ${state.queue.length}` : 'Queue';
-            if (el) el.textContent = label;
-            if (modalEl) modalEl.textContent = label;
+            const total = state.queue.length;
+
+            // The inline panel is an up-next view: it lists the current track
+            // and everything after it. Reporting the whole queue length there
+            // read as a bug ("Queue · 40" above three rows), so say how many are
+            // actually shown. The modal lists everything, so it keeps the total.
+            const upcoming = state.currentQueueIndex >= 0
+                ? total - state.currentQueueIndex
+                : total;
+
+            if (el) {
+                el.textContent = !total ? 'Queue'
+                    : (upcoming === total ? `Queue · ${total}` : `Queue · ${upcoming} of ${total}`);
+            }
+            if (modalEl) modalEl.textContent = total ? `Queue · ${total}` : 'Queue';
         }
 
         /* ---- Modal URL validation feedback ------------------------------ */
