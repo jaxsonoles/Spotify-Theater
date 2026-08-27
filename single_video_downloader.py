@@ -244,14 +244,27 @@ def download_single_video(url, song_name, artist_name, download_type='video'):
                     print(f"Attempt '{label}' returned no info", file=sys.stderr)
                     continue
 
-                # Determine expected filename
+                # Determine the downloaded filename.
+                #
+                # merge_output_format='mp4' is a preference, not a guarantee:
+                # when the selected streams cannot be muxed into MP4 yt-dlp
+                # falls back to .mkv or .webm. Looking only for .mp4 made a
+                # perfectly good download read as a failure, so the loop moved
+                # on and re-downloaded the whole video on every later strategy.
                 if download_type == 'audio':
-                    expected_file = os.path.join(artist_folder, f"{safe_song_name}.mp3")
+                    candidates = ['.mp3', '.m4a', '.opus', '.webm']
                 else:
-                    expected_file = os.path.join(artist_folder, f"{safe_song_name}.mp4")
+                    candidates = ['.mp4', '.mkv', '.webm', '.m4v', '.mov']
+
+                expected_file = None
+                for extension in candidates:
+                    candidate = os.path.join(artist_folder, f"{safe_song_name}{extension}")
+                    if os.path.exists(candidate) and os.path.getsize(candidate) > 1024:
+                        expected_file = candidate
+                        break
 
                 # Validate the downloaded file
-                if os.path.exists(expected_file) and os.path.getsize(expected_file) > 1024:
+                if expected_file:
                     file_size = os.path.getsize(expected_file) / (1024 * 1024)
                     relative_path = os.path.join('downloads', safe_artist_name, os.path.basename(expected_file)).replace('\\', '/')
                     print(f"Attempt '{label}' succeeded", file=sys.stderr)
