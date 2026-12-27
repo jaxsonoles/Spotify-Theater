@@ -86,7 +86,6 @@
 
                 console.log('Token exchange response status:', response.status);
                 const data = await response.json();
-                console.log('Token exchange response:', data);
 
                 if (!response.ok) {
                     throw new Error(data.error_description || data.error || 'Failed to exchange token');

@@ -2,7 +2,36 @@
 .signin-page {
     background: linear-gradient(135deg, var(--color-bg) 0%, var(--color-bg-elevated) 100%);
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
+
+.mv-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    border: none;
+    border-radius: var(--radius-full);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mv-footer__nav {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-5);
+    padding: var(--space-4);
+}
+
+.mv-footer__link {
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    text-decoration: none;
+}
+
+.mv-footer__link:hover { color: var(--text-primary); }
 
 .mv-header--signin {
     background-color: transparent;

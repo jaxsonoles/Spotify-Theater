@@ -46,7 +46,7 @@ to *download* new videos — playback of an existing library works without them.
 ```bash
 npm install
 npm run setup     # creates .env and tells you what's missing
-pip install yt-dlp   # optional: only needed for downloading videos
+pip install yt-dlp spotipy   # optional: only needed for downloading videos
 ```
 
 Then create a Spotify app and fill in `.env`:
@@ -181,6 +181,10 @@ Age-restricted videos need a YouTube `cookies.txt` exported from a logged-in
 browser session, placed in `SP-videos/`. Use a "Get cookies.txt" browser
 extension — cookie files are gitignored.
 
+If a download still fails, the downloader asks yt-dlp to read the YouTube login
+cookies from your installed Chrome, Firefox or Edge as a last resort. To turn
+that off, remove the browser loop in `single_video_downloader.py`.
+
 ---
 
 ## Tests
@@ -241,14 +245,16 @@ Spotify Theater is a personal project meant to run locally, for one person and
 their own library. It does not host, stream or redistribute any media. If you
 use it, you are responsible for following the
 [Spotify Developer Terms](https://developer.spotify.com/terms), YouTube's Terms
-of Service, and the copyright rules that apply to you when downloading videos.
+of Service, and the copyright rules that apply to you. YouTube's terms generally
+don't allow downloading videos without permission. This project is not
+affiliated with Spotify or YouTube.
 
 ---
 
 ## How it was built
 
-This project was built with AI pair-programming. Every commit in this
-repository was co-authored with Claude (Anthropic's coding assistant) through
+This project was built with AI pair-programming. The commits in this
+repository were co-authored with Claude (Anthropic's coding assistant) through
 Claude Code, as the `Co-Authored-By` trailers in the history show, and the
 current visual design in `styles.css` was generated with Claude Design from a
 written redesign brief.

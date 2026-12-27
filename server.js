@@ -162,7 +162,9 @@ app.use((req, res, next) => {
     const isDotFile = decoded.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1);
 
     if (isDotFile || BLOCKED_STATIC.has(requested)
-        || requested.endsWith('.py') || requested.endsWith('.db')) {
+        || requested.endsWith('.py') || requested.endsWith('.db')
+        // Exported browser cookies (SP-videos/cookies.txt) are login credentials.
+        || requested.endsWith('.txt')) {
         return res.status(404).json({ error: 'Not found' });
     }
     next();
@@ -283,8 +285,8 @@ function warnPythonMissing() {
   or set PYTHON_BIN in .env to the interpreter you want to use
   (commonly "python" on Windows, "python3" on macOS/Linux).
 
-  The app still runs: tracks already in song_index.json play fine,
-  but unindexed tracks will all report as unavailable.
+  The app still runs: videos already on disk play fine, but searching
+  for and downloading new ones will fail.
 -------------------------------------------------------------------
 `);
 }

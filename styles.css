@@ -86,6 +86,23 @@
     --color-spotify-hover: #1ed760;
     --color-text: #F5F5F5;
     --color-text-secondary: #B3B3B3;
+
+    /* --- Aliases used by the sign-in, callback and bulk-download styles --- */
+    --color-bg-elevated: var(--bg-elevated);
+    --spacing-xs: var(--space-1);
+    --spacing-sm: var(--space-2);
+    --spacing-md: var(--space-4);
+    --spacing-lg: var(--space-5);
+    --spacing-xl: var(--space-6);
+    --border-radius-md: var(--radius-card);
+    --border-radius-lg: var(--radius-modal);
+    --shadow-lg: var(--shadow-modal);
+    --transition-fast: var(--t-hover);
+    --transition-normal: var(--t-move);
+    --font-size-sm: 0.875rem;
+    --font-size-md: 1rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.5rem;
 }
 
 /* ==========================================================================
