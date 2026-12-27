@@ -6,6 +6,36 @@ come from `SP-videos/downloads/` and are served by a small local Node server.
 
 Nothing is uploaded anywhere. The server binds to `127.0.0.1` only.
 
+![Now playing: a playlist track playing as a video, with the queue and the playlist's track list](docs/screenshots/now-playing.png)
+
+<sub>Screenshots use a stubbed demo account and placeholder videos; no real
+Spotify data or downloaded music videos are shown.</sub>
+
+---
+
+## Features
+
+- **Your playlists, as videos.** Sign in with Spotify, pick a playlist, and
+  every track with a local video plays back to back in the browser.
+- **Availability at a glance.** A whole playlist is checked against the local
+  library in one request; each row shows whether a video is on disk, and the
+  header shows "N of M playable".
+- **Fill the gaps from YouTube.** Download a single track by pasting a YouTube
+  URL, or press **Get N missing** to have the server search YouTube and download
+  every missing track in the playlist, with live progress and a cancel button.
+- **Careful matching.** Bulk downloads score the top YouTube results on title,
+  artist and duration against the Spotify track, and reject loops, reactions,
+  karaoke, covers and full-album uploads.
+- **Player controls.** Queue with drag-to-reorder, shuffle, repeat, volume,
+  fullscreen, and a filter box for long playlists.
+- **Session handling.** Spotify OAuth (authorization-code flow) with the client
+  secret kept server-side; access tokens are refreshed automatically before
+  they expire.
+
+| Playlist view | Bulk download in progress |
+|---|---|
+| ![Playlist with 8 of 12 tracks playable and download buttons on the rest](docs/screenshots/playlist.png) | ![The "Downloading videos" panel showing 2 of 4 done](docs/screenshots/sync-progress.png) |
+
 ---
 
 ## Setup
@@ -16,6 +46,7 @@ to *download* new videos — playback of an existing library works without them.
 ```bash
 npm install
 npm run setup     # creates .env and tells you what's missing
+pip install yt-dlp   # optional: only needed for downloading videos
 ```
 
 Then create a Spotify app and fill in `.env`:
@@ -109,7 +140,7 @@ caches the answers — including misses — for the session.
 
 ## Building the library
 
-Videos live in `SP-videos/downloads/<Artist>/<Song>.mp4`. Two ways to add them:
+Videos live in `SP-videos/downloads/<Artist>/<Song>.mp4`. Three ways to add them:
 
 - **One track, in the app.** A track with no local video shows a download
   button; paste a YouTube URL and it is fetched with `yt-dlp` and indexed.
@@ -156,7 +187,7 @@ extension — cookie files are gitignored.
 
 ```bash
 npm run lint        # undeclared-identifier check (also runs as part of npm test)
-npm test            # lint + Node suites: videoIndex + videoLibrary
+npm test            # lint + Node test suites in test/
 npm run test:search # Python suite for direct_search.py
 npm run test:sync   # Python suite for sync_playlists.py
 npm run test:all    # everything
@@ -193,8 +224,31 @@ surfaces as some unrelated-looking failure rather than an obvious crash.
 
 ## Notes
 
-- Access tokens last an hour and are refreshed automatically in the background.
+- Access tokens last an hour and are refreshed automatically before they expire
+  (and once more if Spotify answers 401).
 - `song_index.json` and the video files are machine-specific and gitignored.
   Deleting `song_index.json` is safe; it is rebuilt as tracks resolve.
-- If Python is missing, the app still runs: already-indexed tracks play, and
-  unindexed ones report as unavailable.
+- If Python is missing, the app still runs and plays your existing library;
+  track lookup is done in Node. Only downloading needs Python.
+- Spotify's Web API only serves playlist contents to the playlist's owner, so
+  playlists you follow but don't own are hidden from the list.
+
+---
+
+## Personal use and terms
+
+Spotify Theater is a personal project meant to run locally, for one person and
+their own library. It does not host, stream or redistribute any media. If you
+use it, you are responsible for following the
+[Spotify Developer Terms](https://developer.spotify.com/terms), YouTube's Terms
+of Service, and the copyright rules that apply to you when downloading videos.
+
+---
+
+## How it was built
+
+This project was built with AI pair-programming. Every commit in this
+repository was co-authored with Claude (Anthropic's coding assistant) through
+Claude Code, as the `Co-Authored-By` trailers in the history show, and the
+current visual design in `styles.css` was generated with Claude Design from a
+written redesign brief.
