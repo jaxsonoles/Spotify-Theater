@@ -111,7 +111,24 @@ app.use(express.json());
 
 // Add logging middleware
 app.use((req, res, next) => {
-    console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+    // The path only: the query string can carry the OAuth code.
+    console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+    next();
+});
+
+// Answer only to our own names. Without this, a page on another domain that
+// re-points its DNS at 127.0.0.1 could read this server from the browser.
+const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+try {
+    ALLOWED_HOSTS.add(new URL(REDIRECT_URI).hostname);
+} catch {
+    // An invalid REDIRECT_URI is already reported at startup.
+}
+app.use((req, res, next) => {
+    const host = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+    if (!ALLOWED_HOSTS.has(host)) {
+        return res.status(403).json({ error: 'Unknown host' });
+    }
     next();
 });
 
@@ -161,7 +178,9 @@ app.use((req, res, next) => {
     // index.html, which reads like the file exists.
     const isDotFile = decoded.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1);
 
-    if (isDotFile || BLOCKED_STATIC.has(requested)
+    // File names can't contain a colon on Windows, where "name::$DATA" is
+    // another way to open "name", which would slip past the checks below.
+    if (isDotFile || (process.platform === 'win32' && decoded.includes(':')) || BLOCKED_STATIC.has(requested)
         || requested.endsWith('.py') || requested.endsWith('.db')
         // Exported browser cookies (SP-videos/cookies.txt) are login credentials.
         || requested.endsWith('.txt')) {
@@ -426,6 +445,11 @@ app.get('/api/video/:filename(*)', (req, res) => {
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
         console.warn(`Blocked path traversal attempt: ${resolvedPath}`);
         return res.status(403).json({ error: 'Access denied' });
+    }
+
+    // Only video files: SP-videos can also hold exported browser cookies.
+    if (!VIDEO_MIME_TYPES[path.extname(resolvedPath).toLowerCase()]) {
+        return res.status(404).json({ error: 'Video file not found' });
     }
 
     // Check if file exists
