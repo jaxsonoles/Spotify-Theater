@@ -132,6 +132,24 @@ app.use((req, res, next) => {
     next();
 });
 
+// Browsers send a body-less POST to any address without asking first, so
+// another website could cancel a running download. They always attach Origin.
+app.use((req, res, next) => {
+    const { origin } = req.headers;
+    if (origin && req.method !== 'GET') {
+        let hostname = null;
+        try {
+            hostname = new URL(origin).hostname;
+        } catch {
+            // "null", from a sandboxed frame or a local file: not our page.
+        }
+        if (!ALLOWED_HOSTS.has(hostname)) {
+            return res.status(403).json({ error: 'Unknown origin' });
+        }
+    }
+    next();
+});
+
 /* ---------------------------------------------------------------------------
  * Public client configuration
  *
@@ -179,8 +197,13 @@ app.use((req, res, next) => {
     const isDotFile = decoded.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1);
 
     // File names can't contain a colon on Windows, where "name::$DATA" is
-    // another way to open "name", which would slip past the checks below.
-    if (isDotFile || (process.platform === 'win32' && decoded.includes(':')) || BLOCKED_STATIC.has(requested)
+    // another way to open "name", which would slip past the checks below. So
+    // would a short 8.3 name: ".env" also opens as "ENV~1". Videos are exempt,
+    // since a song title may contain "~1" and /api/video has its own checks.
+    const isWindowsAlias = process.platform === 'win32'
+        && (decoded.includes(':') || (/~\d/.test(decoded) && !req.path.startsWith('/api/')));
+
+    if (isDotFile || isWindowsAlias || BLOCKED_STATIC.has(requested)
         || requested.endsWith('.py') || requested.endsWith('.db')
         // Exported browser cookies (SP-videos/cookies.txt) are login credentials.
         || requested.endsWith('.txt')) {

@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import socket
 import sys
 import time
@@ -144,6 +145,9 @@ def authenticate():
             client_secret=client_secret,
             redirect_uri=redirect_uri,
             scope=SCOPES,
+            # Without a state, spotipy accepts a code from any page that calls
+            # the callback listener while it is waiting.
+            state=secrets.token_urlsafe(16),
             cache_path=cache_path,
             open_browser=True,
         ))

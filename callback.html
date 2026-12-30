@@ -143,8 +143,9 @@
                 return;
             }
 
-            // Verify state to prevent CSRF attacks
-            if (state !== storedState) {
+            // Verify state to prevent CSRF attacks. Both are null when a link
+            // without a state arrives and no sign-in was started here.
+            if (!state || state !== storedState) {
                 showError(
                     'Authentication Failed',
                     'Security verification failed',
