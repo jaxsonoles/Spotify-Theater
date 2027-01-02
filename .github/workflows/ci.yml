@@ -31,5 +31,5 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci
-      - run: pip install requests yt-dlp
+      - run: pip install requests yt-dlp spotipy
       - run: npm run test:all
