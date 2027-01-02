@@ -17,6 +17,7 @@ const ROOT = path.join(__dirname, '..');
 let server;
 let port;
 let lastType;
+let printed = '';
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -57,6 +58,7 @@ before(async () => {
         let output = '';
         const read = chunk => {
             output += chunk;
+            printed += chunk;
             if (output.includes('Press Ctrl+C to stop')) resolve();
         };
         server.stdout.on('data', read);
@@ -99,6 +101,13 @@ test('a file nobody listed is answered with the app, not its content', async () 
         await send('GET', file);
         assert.match(lastType, /html|json/, file);
     }
+});
+
+test('a requested name cannot send control codes to the terminal', async () => {
+    await send('GET', '/api/video/downloads%2Fmarker%1b%5b2J.mp4');
+    for (let i = 0; i < 40 && !printed.includes('marker'); i++) await new Promise(r => setTimeout(r, 50));
+    assert.match(printed, /marker\?\[2J/);
+    assert.ok(!printed.includes('\x1b'));
 });
 
 test('the pages the app is made of still load', async () => {

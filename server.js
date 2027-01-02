@@ -106,6 +106,14 @@ const videoLibrary = new VideoLibrary({
     downloadsDir: path.join(SP_VIDEOS_DIR, 'downloads'),
 }).refresh();
 
+// Any website can request a URL here, and some URLs are printed. Without this,
+// one holding control codes could drive the terminal the server runs in.
+for (const level of ['log', 'warn', 'error']) {
+    const print = console[level].bind(console);
+    console[level] = (...parts) => print(...parts.map(part => (
+        typeof part === 'string' ? part.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '?') : part)));
+}
+
 // Add JSON parsing middleware
 app.use(express.json());
 
