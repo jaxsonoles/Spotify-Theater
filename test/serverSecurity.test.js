@@ -16,6 +16,7 @@ const { spawn } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 let server;
 let port;
+let lastType;
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -31,6 +32,7 @@ function freePort() {
 function send(method, urlPath, headers = {}) {
     return new Promise((resolve, reject) => {
         const req = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers }, res => {
+            lastType = res.headers['content-type'];
             res.resume();
             res.on('end', () => resolve(res.statusCode));
         });
@@ -92,8 +94,15 @@ test('private files are not served under their other Windows names', { skip: pro
     }
 });
 
+test('a file nobody listed is answered with the app, not its content', async () => {
+    for (const file of ['/auth.test.js', '/videoLibrary.js', '/scripts/setup.js', '/docs/screenshots/playlist.png']) {
+        await send('GET', file);
+        assert.match(lastType, /html|json/, file);
+    }
+});
+
 test('the pages the app is made of still load', async () => {
-    for (const file of ['/', '/signin.html', '/callback.html', '/styles.css', '/auth.js']) {
+    for (const file of ['/', '/signin.html', '/callback.html', '/styles.css', '/signin.css', '/auth.js', '/logo.png']) {
         assert.equal(await send('GET', file), 200, file);
     }
 });

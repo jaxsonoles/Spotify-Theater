@@ -138,7 +138,7 @@ class VideoIndex {
      */
     add(trackId, info) {
         this._ensureLoaded();
-        if (!trackId || !info || !info.filePath) {
+        if (!trackId || trackId === '__proto__' || !info || !info.filePath) {
             // A dropped mapping means the track gets re-searched and re-downloaded forever, so
             // it has to be visible rather than a quiet null.
             console.warn('VideoIndex: not recording mapping for track', trackId || '(missing id)', '— no filePath in', info || null);

@@ -168,10 +168,9 @@ app.get('/api/config', (req, res) => {
 /* ---------------------------------------------------------------------------
  * Static files
  *
- * We serve the project directory, which now also contains .env, the video
- * index, and the Python tooling. Block anything that isn't part of the web app
- * BEFORE express.static gets a chance to hand it out. `dotfiles: 'deny'` covers
- * .env and .git; the blocklist covers the rest.
+ * The project directory also contains .env, the video index, and the Python
+ * tooling, so only the files named below are served. The checks before them
+ * answer 404 for the private ones instead of the app's page.
  * ------------------------------------------------------------------------- */
 const BLOCKED_STATIC = new Set([
     'song_index.json',
@@ -192,8 +191,8 @@ app.use((req, res, next) => {
     }
     const requested = path.basename(decoded).toLowerCase();
     // A leading dot covers .env and .git. These would otherwise fall through
-    // express.static's own deny into the SPA catch-all and answer 200 with
-    // index.html, which reads like the file exists.
+    // into the SPA catch-all and answer 200 with index.html, which reads like
+    // the file exists.
     const isDotFile = decoded.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1);
 
     // File names can't contain a colon on Windows, where "name::$DATA" is
@@ -212,7 +211,10 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(express.static(__dirname, { dotfiles: 'deny', index: false }));
+// Named one by one: whatever else lands in this folder stays private.
+for (const file of ['index.html', 'styles.css', 'signin.css', 'auth.js', 'logo.png']) {
+    app.get(`/${file}`, (req, res) => res.sendFile(path.join(__dirname, file)));
+}
 
 // Handle the root route
 app.get('/', (req, res) => {
