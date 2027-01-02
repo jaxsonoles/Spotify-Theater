@@ -106,6 +106,14 @@ const videoLibrary = new VideoLibrary({
     downloadsDir: path.join(SP_VIDEOS_DIR, 'downloads'),
 }).refresh();
 
+// Any website can request a URL here, and some URLs are printed. Without this,
+// one holding control codes could drive the terminal the server runs in.
+for (const level of ['log', 'warn', 'error']) {
+    const print = console[level].bind(console);
+    console[level] = (...parts) => print(...parts.map(part => (
+        typeof part === 'string' ? part.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '?') : part)));
+}
+
 // Add JSON parsing middleware
 app.use(express.json());
 
@@ -132,6 +140,24 @@ app.use((req, res, next) => {
     next();
 });
 
+// Browsers send a body-less POST to any address without asking first, so
+// another website could cancel a running download. They always attach Origin.
+app.use((req, res, next) => {
+    const { origin } = req.headers;
+    if (origin && req.method !== 'GET') {
+        let hostname = null;
+        try {
+            hostname = new URL(origin).hostname;
+        } catch {
+            // "null", from a sandboxed frame or a local file: not our page.
+        }
+        if (!ALLOWED_HOSTS.has(hostname)) {
+            return res.status(403).json({ error: 'Unknown origin' });
+        }
+    }
+    next();
+});
+
 /* ---------------------------------------------------------------------------
  * Public client configuration
  *
@@ -150,10 +176,9 @@ app.get('/api/config', (req, res) => {
 /* ---------------------------------------------------------------------------
  * Static files
  *
- * We serve the project directory, which now also contains .env, the video
- * index, and the Python tooling. Block anything that isn't part of the web app
- * BEFORE express.static gets a chance to hand it out. `dotfiles: 'deny'` covers
- * .env and .git; the blocklist covers the rest.
+ * The project directory also contains .env, the video index, and the Python
+ * tooling, so only the files named below are served. The checks before them
+ * answer 404 for the private ones instead of the app's page.
  * ------------------------------------------------------------------------- */
 const BLOCKED_STATIC = new Set([
     'song_index.json',
@@ -174,13 +199,18 @@ app.use((req, res, next) => {
     }
     const requested = path.basename(decoded).toLowerCase();
     // A leading dot covers .env and .git. These would otherwise fall through
-    // express.static's own deny into the SPA catch-all and answer 200 with
-    // index.html, which reads like the file exists.
+    // into the SPA catch-all and answer 200 with index.html, which reads like
+    // the file exists.
     const isDotFile = decoded.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1);
 
     // File names can't contain a colon on Windows, where "name::$DATA" is
-    // another way to open "name", which would slip past the checks below.
-    if (isDotFile || (process.platform === 'win32' && decoded.includes(':')) || BLOCKED_STATIC.has(requested)
+    // another way to open "name", which would slip past the checks below. So
+    // would a short 8.3 name: ".env" also opens as "ENV~1". Videos are exempt,
+    // since a song title may contain "~1" and /api/video has its own checks.
+    const isWindowsAlias = process.platform === 'win32'
+        && (decoded.includes(':') || (/~\d/.test(decoded) && !req.path.startsWith('/api/')));
+
+    if (isDotFile || isWindowsAlias || BLOCKED_STATIC.has(requested)
         || requested.endsWith('.py') || requested.endsWith('.db')
         // Exported browser cookies (SP-videos/cookies.txt) are login credentials.
         || requested.endsWith('.txt')) {
@@ -189,7 +219,10 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(express.static(__dirname, { dotfiles: 'deny', index: false }));
+// Named one by one: whatever else lands in this folder stays private.
+for (const file of ['index.html', 'styles.css', 'signin.css', 'auth.js', 'logo.png']) {
+    app.get(`/${file}`, (req, res) => res.sendFile(path.join(__dirname, file)));
+}
 
 // Handle the root route
 app.get('/', (req, res) => {

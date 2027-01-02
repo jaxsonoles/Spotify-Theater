@@ -8,6 +8,7 @@ Run with:  npm run test:sync    (or: python test_sync_playlists.py)
 """
 import os
 import sys
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SP-videos'))
 import sync_playlists as S       # playlist/entry handling
@@ -93,6 +94,28 @@ check('missing duration still scored',
 no_len = dict(TRACK, duration_ms=0)
 check('track with no duration still scored',
       V.score_candidate({'title': 'Shoreline Mafia - Pop Up', 'duration': 216}, no_len) is not None, True)
+
+print("\n--- sign-in carries a random state ---")
+# spotipy only checks the state on the way back if it was given one.
+states = []
+
+
+class FakeSpotify:
+    def __init__(self, auth_manager):
+        pass
+
+    def current_user(self):
+        return {'id': 'me'}
+
+
+with mock.patch.dict(os.environ, {'SPOTIFY_CLIENT_ID': 'id', 'SPOTIFY_CLIENT_SECRET': 'secret'}), \
+        mock.patch('urllib.request.urlopen'), \
+        mock.patch.object(S, 'SpotifyOAuth', lambda **options: states.append(options.get('state'))), \
+        mock.patch.object(S.spotipy, 'Spotify', FakeSpotify):
+    S.authenticate()
+    S.authenticate()
+check('state is set', all(states), True)
+check('state differs between sign-ins', len(set(states)), 2)
 
 print(f"\n{failures} failures" if failures else "\nAll sync_playlists logic checks passed.")
 sys.exit(1 if failures else 0)
